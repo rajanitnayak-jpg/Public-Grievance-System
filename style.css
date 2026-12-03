@@ -1,0 +1,283 @@
+/* General Reset */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+/* Body */
+body {
+    font-family: Arial, sans-serif;
+    background: #f4f7fb;
+    color: #333;
+}
+
+/* Header */
+header {
+    background: #12345a;
+    color: white;
+    padding: 20px 40px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+header h2 {
+    font-size: 24px;
+}
+
+nav a {
+    color: white;
+    text-decoration: none;
+    margin: 12px;
+}
+
+/* Hero Section */
+.hero {
+    text-align: center;
+    padding: 100px 20px;
+    background: #dceeff;
+}
+
+.hero h1 {
+    font-size: 40px;
+    color: #12345a;
+}
+
+.hero p {
+    margin: 20px;
+    line-height: 1.6;
+}
+
+.btn {
+    display: inline-block;
+    background: #1675d1;
+    color: white;
+    padding: 12px 25px;
+    text-decoration: none;
+    border-radius: 6px;
+}
+
+/* General Sections */
+section {
+    padding: 50px 20px;
+    text-align: center;
+}
+
+/* Forms */
+form {
+    max-width: 450px;
+    margin: 25px auto;
+}
+
+input,
+select,
+textarea {
+    width: 100%;
+    padding: 13px;
+    margin: 10px 0;
+    border: 1px solid #ccc;
+    border-radius: 5px;
+    font-size: 15px;
+    font-family: Arial, sans-serif;
+}
+
+textarea {
+    min-height: 100px;
+    resize: vertical;
+}
+
+/* Buttons */
+button {
+    width: 100%;
+    padding: 14px;
+    background: #1675d1;
+    color: white;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 15px;
+}
+
+button:hover {
+    background: #105da9;
+}
+
+button:disabled {
+    background: #888;
+    cursor: not-allowed;
+}
+
+/* Navigation Buttons */
+.navigation {
+    display: flex;
+    justify-content: center;
+    gap: 15px;
+    max-width: 450px;
+    margin: 25px auto;
+}
+
+.navigation button {
+    width: 50%;
+    background: #dceeff;
+    color: #12345a;
+    border: 1px solid #1675d1;
+}
+
+.navigation button.active {
+    background: #1675d1;
+    color: white;
+}
+
+/* Complaint Form Steps */
+.step {
+    display: none;
+}
+
+.step.active {
+    display: block;
+}
+
+/* Progress Bar */
+.progress {
+    display: flex;
+    max-width: 450px;
+    margin: 20px auto;
+    gap: 8px;
+}
+
+.progress span {
+    height: 7px;
+    flex: 1;
+    background: #ccc;
+    border-radius: 10px;
+}
+
+.progress span.active {
+    background: #1675d1;
+}
+
+/* Form Action Buttons */
+.form-buttons {
+    display: flex;
+    gap: 10px;
+}
+
+.form-buttons button {
+    margin-top: 15px;
+}
+
+/* Success and Error Messages */
+.message {
+    max-width: 450px;
+    margin: 15px auto;
+    padding: 12px;
+    border-radius: 5px;
+    text-align: center;
+    line-height: 1.5;
+}
+
+.message:empty {
+    display: none;
+}
+
+.message.success {
+    background: #d4edda;
+    color: #155724;
+}
+
+.message.error {
+    background: #f8d7da;
+    color: #721c24;
+}
+
+/* Track Complaint Section */
+.track-section {
+    display: none;
+    max-width: 600px;
+    margin: 30px auto;
+    padding: 30px 20px;
+    background: white;
+    border-radius: 10px;
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.08);
+}
+
+.track-section h2 {
+    color: #12345a;
+    margin-bottom: 15px;
+}
+
+.track-result {
+    max-width: 450px;
+    margin: 20px auto;
+    padding: 15px;
+    border-radius: 6px;
+    text-align: left;
+    line-height: 1.8;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+.track-result:empty {
+    display: none;
+}
+
+.track-result.success {
+    background: #e4f5e9;
+    color: #155724;
+    border: 1px solid #b7dfc1;
+}
+
+.track-result.error {
+    background: #f8d7da;
+    color: #721c24;
+    border: 1px solid #f1bfc3;
+}
+
+/* Footer */
+footer {
+    background: #12345a;
+    color: white;
+    padding: 20px;
+    text-align: center;
+    margin-top: 30px;
+}
+
+/* Mobile Responsive Design */
+@media screen and (max-width: 600px) {
+    header {
+        padding: 18px;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    header h2 {
+        font-size: 21px;
+    }
+
+    nav a {
+        margin: 6px;
+        font-size: 14px;
+    }
+
+    .hero {
+        padding: 65px 15px;
+    }
+
+    .hero h1 {
+        font-size: 28px;
+    }
+
+    section {
+        padding: 30px 15px;
+    }
+
+    .navigation {
+        padding: 0 15px;
+    }
+
+    .track-section {
+        margin: 20px 12px;
+    }
+}

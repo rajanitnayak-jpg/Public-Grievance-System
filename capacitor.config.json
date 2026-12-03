@@ -1,0 +1,8 @@
+{
+  "appId": "com.publicgrievance.app",
+  "appName": "Public Grievance",
+  "webDir": "www",
+  "server": {
+    "cleartext": true
+  }
+}
