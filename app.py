@@ -12,7 +12,6 @@ import os
 import uuid
 import re
 
-
 # ==========================================
 # CONFIGURATION
 # ==========================================
@@ -27,10 +26,17 @@ if not app.secret_key:
 
 IS_PRODUCTION = os.getenv("RENDER") == "true"
 
+# Add your hosted frontend origin to Render's
+# CORS_ORIGINS environment variable.
+allowed_origins = os.getenv(
+    "CORS_ORIGINS",
+    "http://127.0.0.1:5500"
+).split(",")
+
 CORS(
     app,
     supports_credentials=True,
-    origins=["http://127.0.0.1:5500"]
+    origins=[origin.strip() for origin in allowed_origins if origin.strip()]
 )
 
 app.config["SESSION_COOKIE_HTTPONLY"] = True
@@ -44,7 +50,6 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 app.config["UPLOAD_FOLDER"] = os.path.join(
     BASE_DIR, "uploads"
 )
-
 app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
 
 os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
@@ -59,18 +64,13 @@ ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg"}
 def allowed_file(filename):
     return (
         "." in filename
-        and filename.rsplit(".", 1)[1].lower()
-        in ALLOWED_EXTENSIONS
+        and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
     )
 
 
 def normalize_text(text):
-    """Normalize text for duplicate comparison."""
-
     text = (text or "").lower().strip()
-
     text = re.sub(r"[^a-z0-9\s]", " ", text)
-
     return " ".join(text.split())
 
 
@@ -81,7 +81,6 @@ def normalize_text(text):
 def admin_required(function):
     @wraps(function)
     def wrapper(*args, **kwargs):
-
         if not session.get("admin_logged_in"):
             return jsonify({
                 "error": "Admin login required"
@@ -95,7 +94,6 @@ def admin_required(function):
 def citizen_required(function):
     @wraps(function)
     def wrapper(*args, **kwargs):
-
         if not session.get("user_id"):
             return jsonify({
                 "error": "Citizen login required"
@@ -116,7 +114,6 @@ def init_db():
     cursor = db.cursor()
 
     try:
-
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS users (
                 id BIGSERIAL PRIMARY KEY,
@@ -146,6 +143,18 @@ def init_db():
             REFERENCES users(id)
         """)
 
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS complaint_followers (
+                id BIGSERIAL PRIMARY KEY,
+                complaint_id BIGINT NOT NULL
+                    REFERENCES complaints(id) ON DELETE CASCADE,
+                user_id BIGINT NOT NULL
+                    REFERENCES users(id) ON DELETE CASCADE,
+                followed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE (complaint_id, user_id)
+            )
+        """)
+
         db.commit()
 
     except Exception:
@@ -166,7 +175,6 @@ init_db()
 
 @app.route("/")
 def home():
-
     return "Public Grievance Backend is Running!"
 
 
@@ -185,31 +193,21 @@ def register():
     password = data.get("password", "")
 
     if not all([name, email, phone, password]):
-
         return jsonify({
             "error": "All fields are required"
         }), 400
 
-    if not re.fullmatch(
-        r"[^@\s]+@[^@\s]+\.[^@\s]+",
-        email
-    ):
-
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
         return jsonify({
             "error": "Invalid email address"
         }), 400
 
-    if not re.fullmatch(
-        r"(?:\+91)?[6-9]\d{9}",
-        phone
-    ):
-
+    if not re.fullmatch(r"(?:\+91)?[6-9]\d{9}", phone):
         return jsonify({
             "error": "Enter a valid Indian mobile number"
         }), 400
 
     if len(password) < 8:
-
         return jsonify({
             "error": "Password must contain at least 8 characters"
         }), 400
@@ -220,21 +218,14 @@ def register():
     cursor = db.cursor()
 
     try:
-
         cursor.execute("""
             INSERT INTO users
             (name, email, phone, password_hash)
             VALUES (%s, %s, %s, %s)
             RETURNING id
-        """, (
-            name,
-            email,
-            phone,
-            password_hash
-        ))
+        """, (name, email, phone, password_hash))
 
         user_id = cursor.fetchone()[0]
-
         db.commit()
 
         return jsonify({
@@ -243,11 +234,9 @@ def register():
         }), 201
 
     except Exception as error:
-
         db.rollback()
 
         if getattr(error, "pgcode", None) == "23505":
-
             return jsonify({
                 "error": "Email or phone number already registered"
             }), 409
@@ -272,7 +261,6 @@ def citizen_login():
     password = data.get("password", "")
 
     if not email or not password:
-
         return jsonify({
             "error": "Email and password are required"
         }), 400
@@ -281,7 +269,6 @@ def citizen_login():
     cursor = db.cursor(cursor_factory=RealDictCursor)
 
     try:
-
         cursor.execute("""
             SELECT id, name, email, phone, password_hash
             FROM users
@@ -297,13 +284,11 @@ def citizen_login():
     if not user or not check_password_hash(
         user["password_hash"], password
     ):
-
         return jsonify({
             "error": "Invalid email or password"
         }), 401
 
     session.clear()
-
     session["user_id"] = user["id"]
 
     return jsonify({
@@ -344,7 +329,6 @@ def get_profile():
     cursor = db.cursor(cursor_factory=RealDictCursor)
 
     try:
-
         cursor.execute("""
             SELECT id, name, email, phone, created_at
             FROM users
@@ -358,7 +342,6 @@ def get_profile():
         db.close()
 
     if not user:
-
         return jsonify({
             "error": "User not found"
         }), 404
@@ -380,16 +363,11 @@ def update_profile():
     phone = data.get("phone", "").strip()
 
     if not name or not phone:
-
         return jsonify({
             "error": "Name and phone are required"
         }), 400
 
-    if not re.fullmatch(
-        r"(?:\+91)?[6-9]\d{9}",
-        phone
-    ):
-
+    if not re.fullmatch(r"(?:\+91)?[6-9]\d{9}", phone):
         return jsonify({
             "error": "Invalid mobile number"
         }), 400
@@ -398,21 +376,14 @@ def update_profile():
     cursor = db.cursor()
 
     try:
-
         cursor.execute("""
             UPDATE users
             SET name = %s, phone = %s
             WHERE id = %s
-        """, (
-            name,
-            phone,
-            session["user_id"]
-        ))
+        """, (name, phone, session["user_id"]))
 
         if cursor.rowcount == 0:
-
             db.rollback()
-
             return jsonify({
                 "error": "User not found"
             }), 404
@@ -420,11 +391,9 @@ def update_profile():
         db.commit()
 
     except Exception as error:
-
         db.rollback()
 
         if getattr(error, "pgcode", None) == "23505":
-
             return jsonify({
                 "error": "Phone number already registered"
             }), 409
@@ -452,7 +421,6 @@ def my_complaints():
     cursor = db.cursor(cursor_factory=RealDictCursor)
 
     try:
-
         cursor.execute("""
             SELECT id, name, category, description,
                    location, status, photo
@@ -473,6 +441,147 @@ def my_complaints():
 
 
 # ==========================================
+# FOLLOW EXISTING COMPLAINT
+# ==========================================
+
+@app.route(
+    "/complaints/<int:complaint_id>/follow",
+    methods=["POST"]
+)
+@citizen_required
+def follow_complaint(complaint_id):
+
+    db = get_connection()
+    cursor = db.cursor(cursor_factory=RealDictCursor)
+
+    try:
+        cursor.execute("""
+            SELECT id, category, location, status
+            FROM complaints
+            WHERE id = %s
+        """, (complaint_id,))
+
+        complaint = cursor.fetchone()
+
+        if not complaint:
+            return jsonify({
+                "error": "Complaint not found"
+            }), 404
+
+        cursor.execute("""
+            INSERT INTO complaint_followers
+            (complaint_id, user_id)
+            VALUES (%s, %s)
+            ON CONFLICT (complaint_id, user_id)
+            DO NOTHING
+            RETURNING id
+        """, (complaint_id, session["user_id"]))
+
+        inserted = cursor.fetchone()
+        db.commit()
+
+        return jsonify({
+            "message": (
+                "You are now following this complaint."
+                if inserted else
+                "You are already following this complaint."
+            ),
+            "complaint_id": complaint_id,
+            "already_following": inserted is None,
+            "complaint": dict(complaint)
+        }), 200
+
+    except Exception:
+        db.rollback()
+        raise
+
+    finally:
+        cursor.close()
+        db.close()
+
+
+# ==========================================
+# UNFOLLOW COMPLAINT
+# ==========================================
+
+@app.route(
+    "/complaints/<int:complaint_id>/follow",
+    methods=["DELETE"]
+)
+@citizen_required
+def unfollow_complaint(complaint_id):
+
+    db = get_connection()
+    cursor = db.cursor()
+
+    try:
+        cursor.execute("""
+            DELETE FROM complaint_followers
+            WHERE complaint_id = %s
+            AND user_id = %s
+        """, (complaint_id, session["user_id"]))
+
+        deleted = cursor.rowcount
+        db.commit()
+
+    except Exception:
+        db.rollback()
+        raise
+
+    finally:
+        cursor.close()
+        db.close()
+
+    if deleted == 0:
+        return jsonify({
+            "message": "You were not following this complaint."
+        }), 404
+
+    return jsonify({
+        "message": "You unfollowed this complaint successfully.",
+        "complaint_id": complaint_id
+    }), 200
+
+
+# ==========================================
+# VIEW FOLLOWED COMPLAINTS
+# ==========================================
+
+@app.route("/followed-complaints", methods=["GET"])
+@citizen_required
+def get_followed_complaints():
+
+    db = get_connection()
+    cursor = db.cursor(cursor_factory=RealDictCursor)
+
+    try:
+        cursor.execute("""
+            SELECT
+                c.id,
+                c.category,
+                c.description,
+                c.location,
+                c.status,
+                c.photo,
+                cf.followed_at
+            FROM complaint_followers cf
+            JOIN complaints c
+                ON cf.complaint_id = c.id
+            WHERE cf.user_id = %s
+            ORDER BY cf.followed_at DESC
+        """, (session["user_id"],))
+
+        complaints = cursor.fetchall()
+
+    finally:
+        cursor.close()
+        db.close()
+
+    return jsonify([
+        dict(row) for row in complaints
+    ]), 200
+
+# ==========================================
 # ADMIN LOGIN
 # ==========================================
 
@@ -488,25 +597,19 @@ def admin_login():
     password_hash = os.getenv("ADMIN_PASSWORD_HASH")
 
     if not admin_username or not password_hash:
-
         return jsonify({
             "error": "Admin credentials not configured"
         }), 500
 
     if (
         username != admin_username
-        or not check_password_hash(
-            password_hash,
-            password
-        )
+        or not check_password_hash(password_hash, password)
     ):
-
         return jsonify({
             "error": "Invalid username or password"
         }), 401
 
     session.clear()
-
     session["admin_logged_in"] = True
 
     return jsonify({
@@ -522,7 +625,6 @@ def admin_login():
 def check_admin():
 
     if session.get("admin_logged_in"):
-
         return jsonify({
             "logged_in": True
         }), 200
@@ -566,7 +668,6 @@ def submit_complaint():
         description,
         location
     ]):
-
         return jsonify({
             "error": "All fields are required"
         }), 400
@@ -576,7 +677,6 @@ def submit_complaint():
 
     try:
 
-        # Get existing complaints
         cursor.execute("""
             SELECT id, category, description,
                    location, status
@@ -590,22 +690,13 @@ def submit_complaint():
         new_location = normalize_text(location)
         new_description = normalize_text(description)
 
-        # Compare with existing complaints
+        # Check for duplicate complaints
         for old in existing_complaints:
 
-            old_category = normalize_text(
-                old["category"]
-            )
+            old_category = normalize_text(old["category"])
+            old_location = normalize_text(old["location"])
+            old_description = normalize_text(old["description"])
 
-            old_location = normalize_text(
-                old["location"]
-            )
-
-            old_description = normalize_text(
-                old["description"]
-            )
-
-            # Category and location must match
             if (
                 new_category == old_category
                 and new_location == old_location
@@ -617,9 +708,7 @@ def submit_complaint():
                     old_description
                 ).ratio()
 
-                # Duplicate threshold: 70%
                 if similarity >= 0.70:
-
                     return jsonify({
                         "duplicate": True,
                         "message": "A similar complaint already exists.",
@@ -631,30 +720,19 @@ def submit_complaint():
                         }
                     }), 409
 
-        # ==================================
-        # PHOTO UPLOAD
-        # ==================================
-
+        # Photo upload
         photo_name = None
-
         file = request.files.get("photo")
 
         if file and file.filename:
 
             if not allowed_file(file.filename):
-
                 return jsonify({
                     "error": "Invalid photo format"
                 }), 400
 
-            original_name = secure_filename(
-                file.filename
-            )
-
-            extension = os.path.splitext(
-                original_name
-            )[1].lower()
-
+            original_name = secure_filename(file.filename)
+            extension = os.path.splitext(original_name)[1].lower()
             photo_name = uuid.uuid4().hex + extension
 
             file.save(
@@ -664,10 +742,7 @@ def submit_complaint():
                 )
             )
 
-        # ==================================
-        # SAVE COMPLAINT
-        # ==================================
-
+        # Save complaint
         cursor.execute("""
             INSERT INTO complaints
             (name, category, description,
@@ -684,16 +759,13 @@ def submit_complaint():
         ))
 
         complaint_id = cursor.fetchone()["id"]
-
         db.commit()
 
     except Exception:
-
         db.rollback()
         raise
 
     finally:
-
         cursor.close()
         db.close()
 
@@ -716,7 +788,6 @@ def get_complaints():
     cursor = db.cursor(cursor_factory=RealDictCursor)
 
     try:
-
         cursor.execute("""
             SELECT *
             FROM complaints
@@ -745,7 +816,6 @@ def track_complaint(complaint_id):
     cursor = db.cursor(cursor_factory=RealDictCursor)
 
     try:
-
         cursor.execute("""
             SELECT *
             FROM complaints
@@ -759,7 +829,6 @@ def track_complaint(complaint_id):
         db.close()
 
     if complaint is None:
-
         return jsonify({
             "error": "Complaint not found"
         }), 404
@@ -779,7 +848,6 @@ def track_complaint(complaint_id):
 def update_status(complaint_id):
 
     data = request.get_json(silent=True) or {}
-
     status = data.get("status")
 
     allowed_statuses = [
@@ -789,7 +857,6 @@ def update_status(complaint_id):
     ]
 
     if status not in allowed_statuses:
-
         return jsonify({
             "error": "Invalid status"
         }), 400
@@ -798,22 +865,16 @@ def update_status(complaint_id):
     cursor = db.cursor()
 
     try:
-
         cursor.execute("""
             UPDATE complaints
             SET status = %s
             WHERE id = %s
-        """, (
-            status,
-            complaint_id
-        ))
+        """, (status, complaint_id))
 
         updated = cursor.rowcount
-
         db.commit()
 
     except Exception:
-
         db.rollback()
         raise
 
@@ -822,7 +883,6 @@ def update_status(complaint_id):
         db.close()
 
     if updated == 0:
-
         return jsonify({
             "error": "Complaint not found"
         }), 404
@@ -838,9 +898,7 @@ def update_status(complaint_id):
 
 if __name__ == "__main__":
 
-    port = int(
-        os.environ.get("PORT", 5000)
-    )
+    port = int(os.environ.get("PORT", 5000))
 
     app.run(
         host="0.0.0.0",
