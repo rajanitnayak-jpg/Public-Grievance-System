@@ -56,6 +56,7 @@ os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
 
 ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg"}
 
+
 # ==========================================
 # HELPERS
 # ==========================================
@@ -96,7 +97,6 @@ def get_json():
 
 
 def send_email_notification(to_email, subject, body):
-    """Optional SMTP notification. Does nothing if SMTP is not configured."""
     host = os.getenv("SMTP_HOST")
     username = os.getenv("SMTP_USERNAME")
     password = os.getenv("SMTP_PASSWORD")
@@ -120,17 +120,13 @@ def send_email_notification(to_email, subject, body):
             server.send_message(message)
 
         return True
+
     except Exception as error:
         app.logger.warning("Email notification failed: %s", error)
         return False
 
 
 def send_sms_notification(phone, message):
-    """
-    Optional SMS integration.
-    Configure SMS_WEBHOOK_URL and SMS_API_KEY for your chosen provider.
-    The provider must accept JSON: {to, message}.
-    """
     webhook = os.getenv("SMS_WEBHOOK_URL")
     api_key = os.getenv("SMS_API_KEY")
 
@@ -167,6 +163,7 @@ def send_sms_notification(phone, message):
 def notify_user(user_id, subject, message):
     db = get_connection()
     cursor = db.cursor(cursor_factory=RealDictCursor)
+
     try:
         cursor.execute(
             "SELECT email, phone FROM users WHERE id = %s",
@@ -184,7 +181,6 @@ def notify_user(user_id, subject, message):
 
 # ==========================================
 # DATABASE INITIALIZATION
-# Adds new columns/tables without deleting old data
 # ==========================================
 
 def init_db():
@@ -280,7 +276,6 @@ def init_db():
             )
         """)
 
-        # Add initial history for existing complaints without history
         cursor.execute("""
             INSERT INTO complaint_history
                 (complaint_id, status, note, changed_by)
@@ -338,7 +333,9 @@ def register():
         return jsonify({"error": "Enter a valid Indian mobile number"}), 400
 
     if len(password) < 8:
-        return jsonify({"error": "Password must contain at least 8 characters"}), 400
+        return jsonify({
+            "error": "Password must contain at least 8 characters"
+        }), 400
 
     db = get_connection()
     cursor = db.cursor()
@@ -348,7 +345,12 @@ def register():
             INSERT INTO users (name, email, phone, password_hash)
             VALUES (%s, %s, %s, %s)
             RETURNING id
-        """, (name, email, phone, generate_password_hash(password)))
+        """, (
+            name,
+            email,
+            phone,
+            generate_password_hash(password)
+        ))
 
         user_id = cursor.fetchone()[0]
         db.commit()
@@ -360,10 +362,12 @@ def register():
 
     except Exception as error:
         db.rollback()
+
         if getattr(error, "pgcode", None) == "23505":
             return jsonify({
                 "error": "Email or phone number already registered"
             }), 409
+
         raise
 
     finally:
@@ -378,11 +382,14 @@ def register():
 @app.route("/auth/login", methods=["POST"])
 def citizen_login():
     data = get_json()
+
     email = str(data.get("email", "")).strip().lower()
     password = data.get("password", "")
 
     if not email or not password:
-        return jsonify({"error": "Email and password are required"}), 400
+        return jsonify({
+            "error": "Email and password are required"
+        }), 400
 
     db = get_connection()
     cursor = db.cursor(cursor_factory=RealDictCursor)
@@ -392,12 +399,16 @@ def citizen_login():
             SELECT id, name, email, phone, password_hash
             FROM users WHERE email = %s
         """, (email,))
+
         user = cursor.fetchone()
+
     finally:
         cursor.close()
         db.close()
 
-    if not user or not check_password_hash(user["password_hash"], password):
+    if not user or not check_password_hash(
+        user["password_hash"], password
+    ):
         return jsonify({"error": "Invalid email or password"}), 401
 
     session.clear()
@@ -433,39 +444,56 @@ def profile():
     if request.method == "GET":
         db = get_connection()
         cursor = db.cursor(cursor_factory=RealDictCursor)
+
         try:
             cursor.execute("""
                 SELECT id, name, email, phone, created_at
                 FROM users WHERE id = %s
             """, (user_id,))
+
             user = cursor.fetchone()
+
         finally:
             cursor.close()
             db.close()
 
         if not user:
             return jsonify({"error": "User not found"}), 404
+
         return jsonify(dict(user))
 
     data = get_json()
+
     name = str(data.get("name", "")).strip()
     phone = str(data.get("phone", "")).strip()
 
     if not name or not re.fullmatch(r"(?:\+91)?[6-9]\d{9}", phone):
-        return jsonify({"error": "Enter a valid name and Indian phone number"}), 400
+        return jsonify({
+            "error": "Enter a valid name and Indian phone number"
+        }), 400
 
     db = get_connection()
     cursor = db.cursor()
+
     try:
         cursor.execute("""
-            UPDATE users SET name = %s, phone = %s WHERE id = %s
+            UPDATE users
+            SET name = %s, phone = %s
+            WHERE id = %s
         """, (name, phone, user_id))
+
         db.commit()
+
     except Exception as error:
         db.rollback()
+
         if getattr(error, "pgcode", None) == "23505":
-            return jsonify({"error": "Phone number already registered"}), 409
+            return jsonify({
+                "error": "Phone number already registered"
+            }), 409
+
         raise
+
     finally:
         cursor.close()
         db.close()
@@ -482,6 +510,7 @@ def profile():
 def my_complaints():
     db = get_connection()
     cursor = db.cursor(cursor_factory=RealDictCursor)
+
     try:
         cursor.execute("""
             SELECT id, name, category, description, location,
@@ -491,7 +520,9 @@ def my_complaints():
             WHERE user_id = %s
             ORDER BY id DESC
         """, (session["user_id"],))
+
         rows = cursor.fetchall()
+
     finally:
         cursor.close()
         db.close()
@@ -503,17 +534,22 @@ def my_complaints():
 # FOLLOW / UNFOLLOW COMPLAINT
 # ==========================================
 
-@app.route("/complaints/<int:complaint_id>/follow", methods=["POST", "DELETE"])
+@app.route(
+    "/complaints/<int:complaint_id>/follow",
+    methods=["POST", "DELETE"]
+)
 @citizen_required
 def follow_complaint(complaint_id):
     db = get_connection()
     cursor = db.cursor(cursor_factory=RealDictCursor)
 
     try:
-        cursor.execute(
-            "SELECT id, category, location, status FROM complaints WHERE id = %s",
-            (complaint_id,)
-        )
+        cursor.execute("""
+            SELECT id, category, location, status
+            FROM complaints
+            WHERE id = %s
+        """, (complaint_id,))
+
         complaint = cursor.fetchone()
 
         if not complaint:
@@ -521,11 +557,14 @@ def follow_complaint(complaint_id):
 
         if request.method == "POST":
             cursor.execute("""
-                INSERT INTO complaint_followers (complaint_id, user_id)
+                INSERT INTO complaint_followers
+                    (complaint_id, user_id)
                 VALUES (%s, %s)
                 ON CONFLICT (complaint_id, user_id) DO NOTHING
             """, (complaint_id, session["user_id"]))
+
             db.commit()
+
             return jsonify({
                 "message": "Complaint followed successfully",
                 "complaint": dict(complaint)
@@ -535,17 +574,23 @@ def follow_complaint(complaint_id):
             DELETE FROM complaint_followers
             WHERE complaint_id = %s AND user_id = %s
         """, (complaint_id, session["user_id"]))
+
         deleted = cursor.rowcount
         db.commit()
 
         if not deleted:
-            return jsonify({"message": "You are not following this complaint"}), 404
+            return jsonify({
+                "message": "You are not following this complaint"
+            }), 404
 
-        return jsonify({"message": "Complaint unfollowed successfully"})
+        return jsonify({
+            "message": "Complaint unfollowed successfully"
+        })
 
     except Exception:
         db.rollback()
         raise
+
     finally:
         cursor.close()
         db.close()
@@ -560,6 +605,7 @@ def follow_complaint(complaint_id):
 def get_followed_complaints():
     db = get_connection()
     cursor = db.cursor(cursor_factory=RealDictCursor)
+
     try:
         cursor.execute("""
             SELECT c.id, c.name, c.category, c.description,
@@ -571,7 +617,9 @@ def get_followed_complaints():
             WHERE cf.user_id = %s
             ORDER BY cf.followed_at DESC
         """, (session["user_id"],))
+
         rows = cursor.fetchall()
+
     finally:
         cursor.close()
         db.close()
@@ -592,9 +640,13 @@ def admin_login():
     password_hash = os.getenv("ADMIN_PASSWORD_HASH")
 
     if not admin_username or not password_hash:
-        return jsonify({"error": "Admin credentials not configured"}), 500
+        return jsonify({
+            "error": "Admin credentials not configured"
+        }), 500
 
-    if username != admin_username or not check_password_hash(password_hash, password):
+    if username != admin_username or not check_password_hash(
+        password_hash, password
+    ):
         return jsonify({"error": "Invalid username or password"}), 401
 
     session.clear()
@@ -607,6 +659,7 @@ def admin_login():
 def check_admin():
     if session.get("admin_logged_in"):
         return jsonify({"logged_in": True})
+
     return jsonify({"logged_in": False}), 401
 
 
@@ -658,6 +711,7 @@ def submit_complaint():
             ORDER BY id DESC
             LIMIT 1000
         """)
+
         existing = cursor.fetchall()
 
         new_category = normalize_text(category)
@@ -691,15 +745,21 @@ def submit_complaint():
 
         if uploaded_file and uploaded_file.filename:
             if not allowed_file(uploaded_file.filename):
-                return jsonify({"error": "Only JPG, JPEG and PNG photos are allowed"}), 400
+                return jsonify({
+                    "error": "Only JPG, JPEG and PNG photos are allowed"
+                }), 400
 
             extension = os.path.splitext(
                 secure_filename(uploaded_file.filename)
             )[1].lower()
 
             photo_name = uuid.uuid4().hex + extension
+
             uploaded_file.save(
-                os.path.join(app.config["UPLOAD_FOLDER"], photo_name)
+                os.path.join(
+                    app.config["UPLOAD_FOLDER"],
+                    photo_name
+                )
             )
 
         cursor.execute("""
@@ -709,8 +769,14 @@ def submit_complaint():
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
             RETURNING id
         """, (
-            name, category, description, location, photo_name,
-            session["user_id"], latitude, longitude
+            name,
+            category,
+            description,
+            location,
+            photo_name,
+            session["user_id"],
+            latitude,
+            longitude
         ))
 
         complaint_id = cursor.fetchone()["id"]
@@ -725,11 +791,18 @@ def submit_complaint():
 
     except Exception:
         db.rollback()
+
         if photo_name:
             try:
-                os.remove(os.path.join(app.config["UPLOAD_FOLDER"], photo_name))
+                os.remove(
+                    os.path.join(
+                        app.config["UPLOAD_FOLDER"],
+                        photo_name
+                    )
+                )
             except OSError:
                 pass
+
         raise
 
     finally:
@@ -767,7 +840,9 @@ def get_complaints():
             LEFT JOIN users u ON u.id = c.user_id
             ORDER BY c.id DESC
         """)
+
         rows = cursor.fetchall()
+
     finally:
         cursor.close()
         db.close()
@@ -777,6 +852,7 @@ def get_complaints():
 
 # ==========================================
 # PUBLIC COMPLAINT TRACKING
+# FIXED: name field added to SELECT
 # ==========================================
 
 @app.route("/complaints/<int:complaint_id>", methods=["GET"])
@@ -786,13 +862,15 @@ def track_complaint(complaint_id):
 
     try:
         cursor.execute("""
-            SELECT id, category, description, location,
+            SELECT id, name, category, description, location,
                    latitude, longitude, status, photo,
                    assigned_worker, updated_at
             FROM complaints
             WHERE id = %s
         """, (complaint_id,))
+
         complaint = cursor.fetchone()
+
     finally:
         cursor.close()
         db.close()
@@ -807,7 +885,10 @@ def track_complaint(complaint_id):
 # COMPLAINT STATUS HISTORY
 # ==========================================
 
-@app.route("/complaints/<int:complaint_id>/history", methods=["GET"])
+@app.route(
+    "/complaints/<int:complaint_id>/history",
+    methods=["GET"]
+)
 def complaint_history(complaint_id):
     db = get_connection()
     cursor = db.cursor(cursor_factory=RealDictCursor)
@@ -819,7 +900,9 @@ def complaint_history(complaint_id):
             WHERE complaint_id = %s
             ORDER BY created_at ASC
         """, (complaint_id,))
+
         rows = cursor.fetchall()
+
     finally:
         cursor.close()
         db.close()
@@ -831,14 +914,22 @@ def complaint_history(complaint_id):
 # ADMIN UPDATE STATUS + NOTIFY FOLLOWERS
 # ==========================================
 
-@app.route("/complaints/<int:complaint_id>", methods=["PATCH"])
+@app.route(
+    "/complaints/<int:complaint_id>",
+    methods=["PATCH"]
+)
 @admin_required
 def update_status(complaint_id):
     data = get_json()
+
     status = data.get("status")
     note = str(data.get("note", "")).strip()
 
-    allowed_statuses = ["Pending", "In Progress", "Resolved"]
+    allowed_statuses = [
+        "Pending",
+        "In Progress",
+        "Resolved"
+    ]
 
     if status not in allowed_statuses:
         return jsonify({"error": "Invalid status"}), 400
@@ -869,11 +960,15 @@ def update_status(complaint_id):
             FROM complaint_followers
             WHERE complaint_id = %s
         """, (complaint_id,))
+
         followers = cursor.fetchall()
 
         cursor.execute("""
-            SELECT user_id FROM complaints WHERE id = %s
+            SELECT user_id
+            FROM complaints
+            WHERE id = %s
         """, (complaint_id,))
+
         owner = cursor.fetchone()
 
         db.commit()
@@ -881,34 +976,51 @@ def update_status(complaint_id):
     except Exception:
         db.rollback()
         raise
+
     finally:
         cursor.close()
         db.close()
 
-    message = f"Complaint #{complaint_id} status changed to {status}."
+    message = (
+        f"Complaint #{complaint_id} status changed to {status}."
+    )
 
-    recipient_ids = {row["user_id"] for row in followers}
+    recipient_ids = {
+        row["user_id"] for row in followers
+    }
+
     if owner and owner["user_id"]:
         recipient_ids.add(owner["user_id"])
 
     for user_id in recipient_ids:
-        notify_user(user_id, "Complaint status updated", message)
+        notify_user(
+            user_id,
+            "Complaint status updated",
+            message
+        )
 
-    return jsonify({"message": "Status updated successfully"})
+    return jsonify({
+        "message": "Status updated successfully"
+    })
 
 
 # ==========================================
 # ADMIN ASSIGN WORKER
 # ==========================================
 
-@app.route("/complaints/<int:complaint_id>/assign", methods=["PATCH"])
+@app.route(
+    "/complaints/<int:complaint_id>/assign",
+    methods=["PATCH"]
+)
 @admin_required
 def assign_worker(complaint_id):
     data = get_json()
     worker = str(data.get("worker", "")).strip()
 
     if not worker:
-        return jsonify({"error": "Worker name is required"}), 400
+        return jsonify({
+            "error": "Worker name is required"
+        }), 400
 
     db = get_connection()
     cursor = db.cursor()
@@ -923,30 +1035,42 @@ def assign_worker(complaint_id):
 
         if cursor.rowcount == 0:
             db.rollback()
-            return jsonify({"error": "Complaint not found"}), 404
+            return jsonify({
+                "error": "Complaint not found"
+            }), 404
 
         cursor.execute("""
             INSERT INTO complaint_history
             (complaint_id, status, note, changed_by)
             VALUES (%s, 'Pending', %s, 'Admin')
-        """, (complaint_id, "Assigned to worker: " + worker))
+        """, (
+            complaint_id,
+            "Assigned to worker: " + worker
+        ))
 
         db.commit()
+
     except Exception:
         db.rollback()
         raise
+
     finally:
         cursor.close()
         db.close()
 
-    return jsonify({"message": "Worker assigned successfully"})
+    return jsonify({
+        "message": "Worker assigned successfully"
+    })
 
 
 # ==========================================
 # CITIZEN FEEDBACK
 # ==========================================
 
-@app.route("/complaints/<int:complaint_id>/feedback", methods=["POST"])
+@app.route(
+    "/complaints/<int:complaint_id>/feedback",
+    methods=["POST"]
+)
 @citizen_required
 def submit_feedback(complaint_id):
     data = get_json()
@@ -954,12 +1078,16 @@ def submit_feedback(complaint_id):
     try:
         rating = int(data.get("rating"))
     except (ValueError, TypeError):
-        return jsonify({"error": "Rating must be between 1 and 5"}), 400
+        return jsonify({
+            "error": "Rating must be between 1 and 5"
+        }), 400
 
     comment = str(data.get("comment", "")).strip()
 
     if not 1 <= rating <= 5:
-        return jsonify({"error": "Rating must be between 1 and 5"}), 400
+        return jsonify({
+            "error": "Rating must be between 1 and 5"
+        }), 400
 
     db = get_connection()
     cursor = db.cursor()
@@ -967,39 +1095,56 @@ def submit_feedback(complaint_id):
     try:
         cursor.execute("""
             SELECT id, status, user_id
-            FROM complaints WHERE id = %s
+            FROM complaints
+            WHERE id = %s
         """, (complaint_id,))
+
         complaint = cursor.fetchone()
 
         if not complaint:
-            return jsonify({"error": "Complaint not found"}), 404
+            return jsonify({
+                "error": "Complaint not found"
+            }), 404
 
         if complaint[1] != "Resolved":
-            return jsonify({"error": "Feedback is available after resolution"}), 400
+            return jsonify({
+                "error": "Feedback is available after resolution"
+            }), 400
 
         if complaint[2] != session["user_id"]:
-            return jsonify({"error": "Only the complaint owner can submit feedback"}), 403
+            return jsonify({
+                "error": "Only the complaint owner can submit feedback"
+            }), 403
 
         cursor.execute("""
             INSERT INTO complaint_feedback
             (complaint_id, user_id, rating, comment)
             VALUES (%s, %s, %s, %s)
             ON CONFLICT (complaint_id, user_id)
-            DO UPDATE SET rating = EXCLUDED.rating,
-                          comment = EXCLUDED.comment,
-                          created_at = CURRENT_TIMESTAMP
-        """, (complaint_id, session["user_id"], rating, comment))
+            DO UPDATE SET
+                rating = EXCLUDED.rating,
+                comment = EXCLUDED.comment,
+                created_at = CURRENT_TIMESTAMP
+        """, (
+            complaint_id,
+            session["user_id"],
+            rating,
+            comment
+        ))
 
         db.commit()
 
     except Exception:
         db.rollback()
         raise
+
     finally:
         cursor.close()
         db.close()
 
-    return jsonify({"message": "Feedback submitted successfully"})
+    return jsonify({
+        "message": "Feedback submitted successfully"
+    })
 
 
 # ==========================================
@@ -1016,11 +1161,18 @@ def admin_analytics():
         cursor.execute("""
             SELECT
                 COUNT(*) AS total,
-                COUNT(*) FILTER (WHERE status = 'Pending') AS pending,
-                COUNT(*) FILTER (WHERE status = 'In Progress') AS in_progress,
-                COUNT(*) FILTER (WHERE status = 'Resolved') AS resolved
+                COUNT(*) FILTER (
+                    WHERE status = 'Pending'
+                ) AS pending,
+                COUNT(*) FILTER (
+                    WHERE status = 'In Progress'
+                ) AS in_progress,
+                COUNT(*) FILTER (
+                    WHERE status = 'Resolved'
+                ) AS resolved
             FROM complaints
         """)
+
         summary = cursor.fetchone()
 
         cursor.execute("""
@@ -1029,12 +1181,14 @@ def admin_analytics():
             GROUP BY category
             ORDER BY count DESC
         """)
+
         categories = cursor.fetchall()
 
         cursor.execute("""
             SELECT AVG(rating)::NUMERIC(3,2) AS average_rating
             FROM complaint_feedback
         """)
+
         feedback = cursor.fetchone()
 
     finally:
@@ -1043,10 +1197,13 @@ def admin_analytics():
 
     return jsonify({
         "summary": dict(summary),
-        "categories": [dict(row) for row in categories],
+        "categories": [
+            dict(row) for row in categories
+        ],
         "average_rating": (
             float(feedback["average_rating"])
-            if feedback["average_rating"] is not None else None
+            if feedback["average_rating"] is not None
+            else None
         )
     })
 
@@ -1055,10 +1212,18 @@ def admin_analytics():
 # ADMIN DELAYED COMPLAINT REPORT
 # ==========================================
 
-@app.route("/admin/delayed-complaints", methods=["GET"])
+@app.route(
+    "/admin/delayed-complaints",
+    methods=["GET"]
+)
 @admin_required
 def delayed_complaints():
-    days = request.args.get("days", default=7, type=int)
+    days = request.args.get(
+        "days",
+        default=7,
+        type=int
+    )
+
     days = max(1, min(days, 365))
 
     db = get_connection()
@@ -1069,10 +1234,13 @@ def delayed_complaints():
             SELECT id, category, location, status, updated_at
             FROM complaints
             WHERE status != 'Resolved'
-              AND updated_at < CURRENT_TIMESTAMP - (%s * INTERVAL '1 day')
+              AND updated_at <
+                  CURRENT_TIMESTAMP - (%s * INTERVAL '1 day')
             ORDER BY updated_at ASC
         """, (days,))
+
         rows = cursor.fetchall()
+
     finally:
         cursor.close()
         db.close()
@@ -1081,20 +1249,33 @@ def delayed_complaints():
 
 
 # ==========================================
-# RUN SERVER
+# ERROR HANDLERS
 # ==========================================
 
 @app.errorhandler(413)
 def file_too_large(error):
-    return jsonify({"error": "Photo size must be 5 MB or less"}), 413
+    return jsonify({
+        "error": "Photo size must be 5 MB or less"
+    }), 413
 
 
 @app.errorhandler(500)
 def internal_error(error):
     app.logger.exception("Internal server error")
-    return jsonify({"error": "Internal server error"}), 500
 
+    return jsonify({
+        "error": "Internal server error"
+    }), 500
+
+
+# ==========================================
+# RUN SERVER
+# ==========================================
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
-    app.run(host="0.0.0.0", port=port, debug=False)
+    app.run(
+        host="0.0.0.0",
+        port=port,
+        debug=False
+    )
