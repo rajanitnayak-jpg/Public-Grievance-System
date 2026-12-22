@@ -8,11 +8,12 @@ from functools import wraps
 from dotenv import load_dotenv
 from pathlib import Path
 from difflib import SequenceMatcher
-from datetime import datetime, timedelta
 import os
 import uuid
 import re
 import smtplib
+import json
+import urllib.request
 from email.message import EmailMessage
 
 # ==========================================
@@ -96,13 +97,22 @@ def get_json():
     return request.get_json(silent=True) or {}
 
 
+# ==========================================
+# EMAIL NOTIFICATION
+# ==========================================
+
 def send_email_notification(to_email, subject, body):
+
     host = os.getenv("SMTP_HOST")
     username = os.getenv("SMTP_USERNAME")
     password = os.getenv("SMTP_PASSWORD")
     sender = os.getenv("SMTP_FROM")
+    port = os.getenv("SMTP_PORT", "587")
 
     if not all([host, username, password, sender, to_email]):
+        app.logger.warning(
+            "Email skipped: one or more SMTP environment variables are missing."
+        )
         return False
 
     try:
@@ -113,30 +123,48 @@ def send_email_notification(to_email, subject, body):
         message.set_content(body)
 
         with smtplib.SMTP(
-            host, int(os.getenv("SMTP_PORT", "587")), timeout=15
+            host,
+            int(port),
+            timeout=20
         ) as server:
+
+            server.ehlo()
             server.starttls()
-            server.login(username, password)
+            server.ehlo()
+
+            server.login(
+                username.strip(),
+                password.replace(" ", "").strip()
+            )
+
             server.send_message(message)
 
+        app.logger.info("Email notification sent successfully.")
         return True
 
-    except Exception as error:
-        app.logger.warning("Email notification failed: %s", error)
+    except Exception:
+        app.logger.exception(
+            "Email notification failed. Check SMTP configuration and recipient."
+        )
         return False
 
 
+# ==========================================
+# SMS NOTIFICATION
+# ==========================================
+
 def send_sms_notification(phone, message):
+
     webhook = os.getenv("SMS_WEBHOOK_URL")
     api_key = os.getenv("SMS_API_KEY")
 
     if not webhook or not api_key or not phone:
+        app.logger.info(
+            "SMS skipped: SMS configuration is missing."
+        )
         return False
 
     try:
-        import urllib.request
-        import json
-
         payload = json.dumps({
             "to": phone,
             "message": message
@@ -152,15 +180,30 @@ def send_sms_notification(phone, message):
             method="POST"
         )
 
-        with urllib.request.urlopen(req, timeout=15) as response:
-            return 200 <= response.status < 300
+        with urllib.request.urlopen(req, timeout=20) as response:
+            success = 200 <= response.status < 300
 
-    except Exception as error:
-        app.logger.warning("SMS notification failed: %s", error)
+            if success:
+                app.logger.info("SMS provider accepted the request.")
+            else:
+                app.logger.warning(
+                    "SMS provider returned status %s.",
+                    response.status
+                )
+
+            return success
+
+    except Exception:
+        app.logger.exception("SMS notification failed.")
         return False
 
 
+# ==========================================
+# SEND NOTIFICATION TO USER
+# ==========================================
+
 def notify_user(user_id, subject, message):
+
     db = get_connection()
     cursor = db.cursor(cursor_factory=RealDictCursor)
 
@@ -170,13 +213,35 @@ def notify_user(user_id, subject, message):
             (user_id,)
         )
         user = cursor.fetchone()
+
     finally:
         cursor.close()
         db.close()
 
-    if user:
-        send_email_notification(user["email"], subject, message)
-        send_sms_notification(user["phone"], message)
+    if not user:
+        app.logger.warning(
+            "Notification skipped: user not found."
+        )
+        return
+
+    email_sent = send_email_notification(
+        user["email"],
+        subject,
+        message
+    )
+
+    if email_sent:
+        app.logger.info("User email notification completed.")
+    else:
+        app.logger.warning("User email notification was not sent.")
+
+    sms_sent = send_sms_notification(
+        user["phone"],
+        message
+    )
+
+    if sms_sent:
+        app.logger.info("User SMS notification completed.")
 
 
 # ==========================================
@@ -184,6 +249,7 @@ def notify_user(user_id, subject, message):
 # ==========================================
 
 def init_db():
+
     db = get_connection()
     cursor = db.cursor()
 
@@ -316,6 +382,7 @@ def home():
 
 @app.route("/auth/register", methods=["POST"])
 def register():
+
     data = get_json()
 
     name = str(data.get("name", "")).strip()
@@ -330,7 +397,9 @@ def register():
         return jsonify({"error": "Invalid email address"}), 400
 
     if not re.fullmatch(r"(?:\+91)?[6-9]\d{9}", phone):
-        return jsonify({"error": "Enter a valid Indian mobile number"}), 400
+        return jsonify({
+            "error": "Enter a valid Indian mobile number"
+        }), 400
 
     if len(password) < 8:
         return jsonify({
@@ -381,6 +450,7 @@ def register():
 
 @app.route("/auth/login", methods=["POST"])
 def citizen_login():
+
     data = get_json()
 
     email = str(data.get("email", "")).strip().lower()
@@ -409,7 +479,9 @@ def citizen_login():
     if not user or not check_password_hash(
         user["password_hash"], password
     ):
-        return jsonify({"error": "Invalid email or password"}), 401
+        return jsonify({
+            "error": "Invalid email or password"
+        }), 401
 
     session.clear()
     session["user_id"] = user["id"]
@@ -428,8 +500,12 @@ def citizen_login():
 @app.route("/auth/logout", methods=["POST"])
 @citizen_required
 def citizen_logout():
+
     session.clear()
-    return jsonify({"message": "Logged out successfully"})
+
+    return jsonify({
+        "message": "Logged out successfully"
+    })
 
 
 # ==========================================
@@ -439,9 +515,11 @@ def citizen_logout():
 @app.route("/auth/profile", methods=["GET", "PATCH"])
 @citizen_required
 def profile():
+
     user_id = session["user_id"]
 
     if request.method == "GET":
+
         db = get_connection()
         cursor = db.cursor(cursor_factory=RealDictCursor)
 
@@ -498,7 +576,9 @@ def profile():
         cursor.close()
         db.close()
 
-    return jsonify({"message": "Profile updated successfully"})
+    return jsonify({
+        "message": "Profile updated successfully"
+    })
 
 
 # ==========================================
@@ -508,6 +588,7 @@ def profile():
 @app.route("/my-complaints", methods=["GET"])
 @citizen_required
 def my_complaints():
+
     db = get_connection()
     cursor = db.cursor(cursor_factory=RealDictCursor)
 
@@ -540,6 +621,7 @@ def my_complaints():
 )
 @citizen_required
 def follow_complaint(complaint_id):
+
     db = get_connection()
     cursor = db.cursor(cursor_factory=RealDictCursor)
 
@@ -553,9 +635,12 @@ def follow_complaint(complaint_id):
         complaint = cursor.fetchone()
 
         if not complaint:
-            return jsonify({"error": "Complaint not found"}), 404
+            return jsonify({
+                "error": "Complaint not found"
+            }), 404
 
         if request.method == "POST":
+
             cursor.execute("""
                 INSERT INTO complaint_followers
                     (complaint_id, user_id)
@@ -603,6 +688,7 @@ def follow_complaint(complaint_id):
 @app.route("/followed-complaints", methods=["GET"])
 @citizen_required
 def get_followed_complaints():
+
     db = get_connection()
     cursor = db.cursor(cursor_factory=RealDictCursor)
 
@@ -631,6 +717,7 @@ def get_followed_complaints():
 
 @app.route("/admin/login", methods=["POST"])
 def admin_login():
+
     data = get_json()
 
     username = data.get("username", "")
@@ -647,16 +734,21 @@ def admin_login():
     if username != admin_username or not check_password_hash(
         password_hash, password
     ):
-        return jsonify({"error": "Invalid username or password"}), 401
+        return jsonify({
+            "error": "Invalid username or password"
+        }), 401
 
     session.clear()
     session["admin_logged_in"] = True
 
-    return jsonify({"message": "Admin login successful"})
+    return jsonify({
+        "message": "Admin login successful"
+    })
 
 
 @app.route("/admin/check", methods=["GET"])
 def check_admin():
+
     if session.get("admin_logged_in"):
         return jsonify({"logged_in": True})
 
@@ -665,8 +757,12 @@ def check_admin():
 
 @app.route("/admin/logout", methods=["POST"])
 def admin_logout():
+
     session.clear()
-    return jsonify({"message": "Admin logged out successfully"})
+
+    return jsonify({
+        "message": "Admin logged out successfully"
+    })
 
 
 # ==========================================
@@ -676,13 +772,16 @@ def admin_logout():
 @app.route("/complaints", methods=["POST"])
 @citizen_required
 def submit_complaint():
+
     name = request.form.get("name", "").strip()
     category = request.form.get("category", "").strip()
     description = request.form.get("description", "").strip()
     location = request.form.get("location", "").strip()
 
     if not all([name, category, description, location]):
-        return jsonify({"error": "All fields are required"}), 400
+        return jsonify({
+            "error": "All fields are required"
+        }), 400
 
     try:
         latitude_value = request.form.get("latitude")
@@ -698,7 +797,9 @@ def submit_complaint():
             raise ValueError()
 
     except (ValueError, TypeError):
-        return jsonify({"error": "Invalid GPS coordinates"}), 400
+        return jsonify({
+            "error": "Invalid GPS coordinates"
+        }), 400
 
     db = get_connection()
     cursor = db.cursor(cursor_factory=RealDictCursor)
@@ -719,10 +820,12 @@ def submit_complaint():
         new_description = normalize_text(description)
 
         for old in existing:
+
             if (
                 normalize_text(old["category"]) == new_category
                 and normalize_text(old["location"]) == new_location
             ):
+
                 similarity = SequenceMatcher(
                     None,
                     new_description,
@@ -744,6 +847,7 @@ def submit_complaint():
         uploaded_file = request.files.get("photo")
 
         if uploaded_file and uploaded_file.filename:
+
             if not allowed_file(uploaded_file.filename):
                 return jsonify({
                     "error": "Only JPG, JPEG and PNG photos are allowed"
@@ -809,11 +913,17 @@ def submit_complaint():
         cursor.close()
         db.close()
 
-    notify_user(
-        session["user_id"],
-        "Complaint submitted",
-        f"Your complaint #{complaint_id} has been submitted successfully."
-    )
+    # Send notification after successful database commit.
+    try:
+        notify_user(
+            session["user_id"],
+            "Complaint submitted",
+            f"Your complaint #{complaint_id} has been submitted successfully."
+        )
+    except Exception:
+        app.logger.exception(
+            "Complaint notification process failed."
+        )
 
     return jsonify({
         "message": "Complaint submitted successfully",
@@ -829,6 +939,7 @@ def submit_complaint():
 @app.route("/complaints", methods=["GET"])
 @admin_required
 def get_complaints():
+
     db = get_connection()
     cursor = db.cursor(cursor_factory=RealDictCursor)
 
@@ -852,11 +963,11 @@ def get_complaints():
 
 # ==========================================
 # PUBLIC COMPLAINT TRACKING
-# FIXED: name field added to SELECT
 # ==========================================
 
 @app.route("/complaints/<int:complaint_id>", methods=["GET"])
 def track_complaint(complaint_id):
+
     db = get_connection()
     cursor = db.cursor(cursor_factory=RealDictCursor)
 
@@ -876,7 +987,9 @@ def track_complaint(complaint_id):
         db.close()
 
     if not complaint:
-        return jsonify({"error": "Complaint not found"}), 404
+        return jsonify({
+            "error": "Complaint not found"
+        }), 404
 
     return jsonify(dict(complaint))
 
@@ -890,6 +1003,7 @@ def track_complaint(complaint_id):
     methods=["GET"]
 )
 def complaint_history(complaint_id):
+
     db = get_connection()
     cursor = db.cursor(cursor_factory=RealDictCursor)
 
@@ -911,7 +1025,7 @@ def complaint_history(complaint_id):
 
 
 # ==========================================
-# ADMIN UPDATE STATUS + NOTIFY FOLLOWERS
+# ADMIN UPDATE STATUS + NOTIFY OWNER/FOLLOWERS
 # ==========================================
 
 @app.route(
@@ -920,6 +1034,7 @@ def complaint_history(complaint_id):
 )
 @admin_required
 def update_status(complaint_id):
+
     data = get_json()
 
     status = data.get("status")
@@ -932,7 +1047,9 @@ def update_status(complaint_id):
     ]
 
     if status not in allowed_statuses:
-        return jsonify({"error": "Invalid status"}), 400
+        return jsonify({
+            "error": "Invalid status"
+        }), 400
 
     db = get_connection()
     cursor = db.cursor(cursor_factory=RealDictCursor)
@@ -947,7 +1064,9 @@ def update_status(complaint_id):
 
         if not cursor.fetchone():
             db.rollback()
-            return jsonify({"error": "Complaint not found"}), 404
+            return jsonify({
+                "error": "Complaint not found"
+            }), 404
 
         cursor.execute("""
             INSERT INTO complaint_history
@@ -993,11 +1112,16 @@ def update_status(complaint_id):
         recipient_ids.add(owner["user_id"])
 
     for user_id in recipient_ids:
-        notify_user(
-            user_id,
-            "Complaint status updated",
-            message
-        )
+        try:
+            notify_user(
+                user_id,
+                "Complaint status updated",
+                message
+            )
+        except Exception:
+            app.logger.exception(
+                "Notification failed for a complaint recipient."
+            )
 
     return jsonify({
         "message": "Status updated successfully"
@@ -1014,6 +1138,7 @@ def update_status(complaint_id):
 )
 @admin_required
 def assign_worker(complaint_id):
+
     data = get_json()
     worker = str(data.get("worker", "")).strip()
 
@@ -1073,6 +1198,7 @@ def assign_worker(complaint_id):
 )
 @citizen_required
 def submit_feedback(complaint_id):
+
     data = get_json()
 
     try:
@@ -1154,6 +1280,7 @@ def submit_feedback(complaint_id):
 @app.route("/admin/analytics", methods=["GET"])
 @admin_required
 def admin_analytics():
+
     db = get_connection()
     cursor = db.cursor(cursor_factory=RealDictCursor)
 
@@ -1218,6 +1345,7 @@ def admin_analytics():
 )
 @admin_required
 def delayed_complaints():
+
     days = request.args.get(
         "days",
         default=7,
@@ -1254,6 +1382,7 @@ def delayed_complaints():
 
 @app.errorhandler(413)
 def file_too_large(error):
+
     return jsonify({
         "error": "Photo size must be 5 MB or less"
     }), 413
@@ -1261,6 +1390,7 @@ def file_too_large(error):
 
 @app.errorhandler(500)
 def internal_error(error):
+
     app.logger.exception("Internal server error")
 
     return jsonify({
@@ -1273,7 +1403,9 @@ def internal_error(error):
 # ==========================================
 
 if __name__ == "__main__":
+
     port = int(os.environ.get("PORT", 5000))
+
     app.run(
         host="0.0.0.0",
         port=port,
