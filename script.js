@@ -1,724 +1,1174 @@
 const API_BASE = "https://public-grievance-system-1-gou1.onrender.com";
 
 const API = {
-    register: API_BASE + "/auth/register",
-    login: API_BASE + "/auth/login",
-    logout: API_BASE + "/auth/logout",
-    profile: API_BASE + "/auth/profile",
-    myComplaints: API_BASE + "/my-complaints",
-    complaints: API_BASE + "/complaints",
-
-    followComplaint: (id) =>
-        API_BASE + "/complaints/" + id + "/follow",
-
-    unfollowComplaint: (id) =>
-        API_BASE + "/complaints/" + id + "/follow",
-
-    followedComplaints: API_BASE + "/followed-complaints"
+  register: API_BASE + "/auth/register",
+  login: API_BASE + "/auth/login",
+  logout: API_BASE + "/auth/logout",
+  profile: API_BASE + "/auth/profile",
+  myComplaints: API_BASE + "/my-complaints",
+  complaints: API_BASE + "/complaints",
+  followed: API_BASE + "/followed-complaints",
+  adminLogin: API_BASE + "/admin/login",
+  adminCheck: API_BASE + "/admin/check",
+  adminLogout: API_BASE + "/admin/logout",
+  analytics: API_BASE + "/admin/analytics",
+  delayed: API_BASE + "/admin/delayed-complaints"
 };
 
-let currentStep = 0;
-let isSubmitting = false;
 let currentUser = null;
+let allAdminComplaints = [];
+let currentStep = 0;
 
-// ======================================
-// COMMON API REQUEST
-// ======================================
+const $ = id => document.getElementById(id);
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#039;"
+  })[char]);
+}
+
+function showMessage(elementId, message, type = "normal") {
+  const element = $(elementId);
+  if (!element) return;
+
+  element.textContent = message;
+  element.className = "message";
+
+  if (type === "error") element.classList.add("error");
+  if (type === "success") element.classList.add("success-msg");
+
+  element.classList.remove("hidden");
+}
+
+function hideMessage(elementId) {
+  const element = $(elementId);
+  if (element) element.classList.add("hidden");
+}
 
 async function apiRequest(url, options = {}) {
-    const response = await fetch(url, {
-        ...options,
-        credentials: "include",
-        headers: {
-            ...(options.body instanceof FormData
-                ? {}
-                : { "Content-Type": "application/json" }),
-            ...options.headers
-        }
+  const config = {
+    method: options.method || "GET",
+    credentials: "include",
+    headers: { ...(options.headers || {}) }
+  };
+
+  if (options.body !== undefined) {
+    config.body = options.body;
+
+    if (!(options.body instanceof FormData)) {
+      config.headers["Content-Type"] = "application/json";
+
+      if (typeof options.body !== "string") {
+        config.body = JSON.stringify(options.body);
+      }
+    }
+  }
+
+  let response;
+
+  try {
+    response = await fetch(url, config);
+  } catch (error) {
+    throw new Error(
+      "Cannot connect to server. Check internet connection or backend status."
+    );
+  }
+
+  let data = {};
+  const responseText = await response.text();
+
+  try {
+    data = responseText ? JSON.parse(responseText) : {};
+  } catch {
+    data = { message: responseText || "Unexpected server response." };
+  }
+
+  if (!response.ok) {
+    const error = new Error(
+      data.message || data.error || `Request failed (${response.status})`
+    );
+    error.status = response.status;
+    error.data = data;
+    throw error;
+  }
+
+  return data;
+}
+
+/* DASHBOARD NAVIGATION */
+
+function showAuth() {
+  $("authSection").classList.remove("hidden");
+  $("citizenSection").classList.add("hidden");
+  $("adminSection").classList.add("hidden");
+  $("headerUser").textContent = "Citizen Portal";
+}
+
+function showCitizenDashboard() {
+  $("authSection").classList.add("hidden");
+  $("citizenSection").classList.remove("hidden");
+  $("adminSection").classList.add("hidden");
+
+  const name = currentUser?.name || "Citizen";
+
+  $("welcomeText").textContent = "Welcome, " + name;
+  $("headerUser").textContent = name;
+  $("complaintName").value = name;
+
+  showCitizenTab("submitSection");
+}
+
+function showAdminDashboard() {
+  $("authSection").classList.add("hidden");
+  $("citizenSection").classList.add("hidden");
+  $("adminSection").classList.remove("hidden");
+
+  $("headerUser").textContent = "Administrator";
+
+  showAdminTab("adminComplaintsSection");
+  loadAdminComplaints();
+}
+
+function showCitizenTab(sectionId) {
+  document.querySelectorAll(".citizenTab").forEach(section => {
+    section.classList.add("hidden");
+  });
+
+  const section = $(sectionId);
+  if (section) section.classList.remove("hidden");
+}
+
+function showAdminTab(sectionId) {
+  document.querySelectorAll(".adminTab").forEach(section => {
+    section.classList.add("hidden");
+  });
+
+  const section = $(sectionId);
+  if (section) section.classList.remove("hidden");
+}
+
+/* CITIZEN REGISTRATION */
+
+$("registerForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  hideMessage("authMessage");
+
+  const body = {
+    name: $("registerName").value.trim(),
+    email: $("registerEmail").value.trim(),
+    phone: $("registerPhone").value.trim(),
+    password: $("registerPassword").value
+  };
+
+  try {
+    const data = await apiRequest(API.register, {
+      method: "POST",
+      body
     });
 
-    const result = await response.json().catch(() => ({}));
-
-    if (!response.ok) {
-        const error = new Error(
-            result.error || result.message || "Request failed"
-        );
-
-        error.status = response.status;
-        error.data = result;
-
-        throw error;
-    }
-
-    return result;
-}
-
-// ======================================
-// MESSAGE
-// ======================================
-
-function showMessage(id, text, type) {
-    const element = document.getElementById(id);
-
-    if (!element) return;
-
-    element.textContent = text;
-    element.className = "message " + type;
-}
-
-function clearMessage(id) {
-    const element = document.getElementById(id);
-
-    if (!element) return;
-
-    element.textContent = "";
-    element.className = "message";
-}
-
-// ======================================
-// PAGE NAVIGATION
-// ======================================
-
-function showPage(pageId) {
-    document.querySelectorAll(".page").forEach(page => {
-        page.classList.remove("active");
-    });
-
-    const page = document.getElementById(pageId);
-
-    if (page) {
-        page.classList.add("active");
-    }
-}
-
-function showSection(sectionId, button) {
-    const sections = [
-        "submitSection",
-        "mySection",
-        "trackSection",
-        "profileSection"
-    ];
-
-    sections.forEach(id => {
-        const section = document.getElementById(id);
-
-        if (section) {
-            section.style.display =
-                id === sectionId ? "block" : "none";
-        }
-    });
-
-    document.querySelectorAll(".navigation button").forEach(btn => {
-        btn.classList.remove("active");
-    });
-
-    if (button) button.classList.add("active");
-
-    if (sectionId === "mySection") {
-        loadMyComplaints();
-    }
-
-    if (sectionId === "profileSection") {
-        loadProfile();
-    }
-}
-
-// ======================================
-// REGISTER
-// ======================================
-
-document.getElementById("registerForm")
-.addEventListener("submit", async function(event) {
-
-    event.preventDefault();
-
-    const name = document.getElementById("regName").value.trim();
-    const email = document.getElementById("regEmail").value.trim();
-    const phone = document.getElementById("regPhone").value.trim();
-    const password = document.getElementById("regPassword").value;
-    const confirmPassword =
-        document.getElementById("confirmPassword").value;
-
-    if (password.length < 8) {
-        showMessage(
-            "registerMessage",
-            "Password must contain at least 8 characters.",
-            "error"
-        );
-        return;
-    }
-
-    if (password !== confirmPassword) {
-        showMessage(
-            "registerMessage",
-            "Passwords do not match.",
-            "error"
-        );
-        return;
-    }
-
-    const button = document.getElementById("registerBtn");
-
-    try {
-        button.disabled = true;
-        button.textContent = "Registering...";
-
-        const result = await apiRequest(API.register, {
-            method: "POST",
-            body: JSON.stringify({
-                name,
-                email,
-                phone,
-                password
-            })
-        });
-
-        showMessage(
-            "registerMessage",
-            result.message + ". Please login.",
-            "success"
-        );
-
-        document.getElementById("registerForm").reset();
-
-        setTimeout(() => {
-            showPage("loginPage");
-        }, 1200);
-
-    } catch (error) {
-        showMessage("registerMessage", error.message, "error");
-
-    } finally {
-        button.disabled = false;
-        button.textContent = "Register";
-    }
-});
-
-// ======================================
-// CITIZEN LOGIN
-// ======================================
-
-document.getElementById("loginForm")
-.addEventListener("submit", async function(event) {
-
-    event.preventDefault();
-
-    const email = document.getElementById("loginEmail").value.trim();
-    const password = document.getElementById("loginPassword").value;
-
-    const button = document.getElementById("loginBtn");
-
-    try {
-        button.disabled = true;
-        button.textContent = "Logging in...";
-
-        const result = await apiRequest(API.login, {
-            method: "POST",
-            body: JSON.stringify({ email, password })
-        });
-
-        currentUser = result.user;
-
-        document.getElementById("userWelcome").textContent =
-            "Welcome, " + currentUser.name;
-
-        document.getElementById("complaintName").value =
-            currentUser.name;
-
-        document.getElementById("loginForm").reset();
-
-        showPage("dashboardPage");
-
-        showSection(
-            "submitSection",
-            document.getElementById("navSubmit")
-        );
-
-    } catch (error) {
-        showMessage("loginMessage", error.message, "error");
-
-    } finally {
-        button.disabled = false;
-        button.textContent = "Login";
-    }
-});
-
-// ======================================
-// CHECK SESSION
-// ======================================
-
-async function checkSession() {
-    try {
-        const user = await apiRequest(API.profile);
-
-        currentUser = user;
-
-        document.getElementById("userWelcome").textContent =
-            "Welcome, " + user.name;
-
-        document.getElementById("complaintName").value = user.name;
-
-        showPage("dashboardPage");
-
-        showSection(
-            "submitSection",
-            document.getElementById("navSubmit")
-        );
-
-    } catch (error) {
-        currentUser = null;
-        showPage("loginPage");
-    }
-}
-
-// ======================================
-// PROFILE
-// ======================================
-
-async function loadProfile() {
-    try {
-        const user = await apiRequest(API.profile);
-
-        currentUser = user;
-
-        document.getElementById("profileName").value = user.name;
-        document.getElementById("profileEmail").value = user.email;
-        document.getElementById("profilePhone").value = user.phone;
-
-    } catch (error) {
-        showMessage("profileMessage", error.message, "error");
-    }
-}
-
-document.getElementById("profileForm")
-.addEventListener("submit", async function(event) {
-
-    event.preventDefault();
-
-    const name = document.getElementById("profileName").value.trim();
-    const phone = document.getElementById("profilePhone").value.trim();
-
-    try {
-        const result = await apiRequest(API.profile, {
-            method: "PATCH",
-            body: JSON.stringify({ name, phone })
-        });
-
-        showMessage("profileMessage", result.message, "success");
-
-        currentUser = await apiRequest(API.profile);
-
-        document.getElementById("userWelcome").textContent =
-            "Welcome, " + currentUser.name;
-
-        document.getElementById("complaintName").value =
-            currentUser.name;
-
-    } catch (error) {
-        showMessage("profileMessage", error.message, "error");
-    }
-});
-
-// ======================================
-// LOGOUT
-// ======================================
-
-document.getElementById("logoutBtn")
-.addEventListener("click", async function() {
-
-    try {
-        await apiRequest(API.logout, {
-            method: "POST"
-        });
-
-        currentUser = null;
-
-        document.getElementById("loginForm").reset();
-
-        clearMessage("loginMessage");
-
-        showPage("loginPage");
-
-    } catch (error) {
-        showMessage("profileMessage", error.message, "error");
-    }
-});
-
-// ======================================
-// COMPLAINT MULTI-STEP FORM
-// ======================================
-
-const complaintForm = document.getElementById("complaintForm");
-
-const steps = document.querySelectorAll("#complaintForm .step");
-
-const progress = document.querySelectorAll(
-    "#submitSection .progress span"
-);
-
-const nextBtn = document.getElementById("nextBtn");
-const backBtn = document.getElementById("backBtn");
-const submitBtn = document.getElementById("submitBtn");
-
-function showStep(index) {
-    steps.forEach((step, i) => {
-        step.classList.toggle("active", i === index);
-    });
-
-    progress.forEach((bar, i) => {
-        bar.classList.toggle("active", i <= index);
-    });
-
-    backBtn.style.display = index === 0 ? "none" : "block";
-
-    nextBtn.style.display =
-        index === steps.length - 1 ? "none" : "block";
-
-    submitBtn.style.display =
-        index === steps.length - 1 ? "block" : "none";
-}
-
-function validateStep(index) {
-    const inputs = steps[index].querySelectorAll(
-        "input, select, textarea"
+    showMessage(
+      "authMessage",
+      data.message || "Registration successful. Please login.",
+      "success"
     );
 
-    for (const input of inputs) {
-        if (!input.checkValidity()) {
-            input.reportValidity();
-            return false;
-        }
-    }
+    $("registerForm").reset();
 
-    return true;
-}
-
-nextBtn.addEventListener("click", function() {
-    if (!validateStep(currentStep)) return;
-
-    if (currentStep < steps.length - 1) {
-        currentStep++;
-        showStep(currentStep);
-    }
+  } catch (error) {
+    showMessage("authMessage", error.message, "error");
+  }
 });
 
-backBtn.addEventListener("click", function() {
-    if (currentStep > 0) {
-        currentStep--;
-        showStep(currentStep);
-    }
-});
-// ======================================
-// FOLLOW EXISTING COMPLAINT
-// ======================================
+/* CITIZEN LOGIN */
 
-function showDuplicateComplaint(existing) {
+$("loginForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  hideMessage("authMessage");
 
-    const messageBox =
-        document.getElementById("complaintMessage");
-
-    messageBox.replaceChildren();
-    messageBox.className = "message error";
-
-    const heading = document.createElement("h3");
-    heading.textContent =
-        "A similar complaint already exists!";
-
-    const details = document.createElement("p");
-
-    details.textContent =
-        "Existing Complaint ID: " + existing.id +
-        "\nCategory: " + existing.category +
-        "\nLocation: " + existing.location +
-        "\nCurrent Status: " + existing.status +
-        "\n\nYou can view or follow this complaint.";
-
-    const viewButton = document.createElement("button");
-
-    viewButton.type = "button";
-    viewButton.textContent = "View Existing Complaint";
-
-    viewButton.addEventListener("click", function() {
-
-        document.getElementById("trackComplaintId").value =
-            existing.id;
-
-        showSection(
-            "trackSection",
-            document.getElementById("navTrack")
-        );
-
-        document.getElementById("trackForm").requestSubmit();
+  try {
+    const data = await apiRequest(API.login, {
+      method: "POST",
+      body: {
+        email: $("loginEmail").value.trim(),
+        password: $("loginPassword").value
+      }
     });
 
-    const followButton = document.createElement("button");
+    currentUser = data.user || data;
 
-    followButton.type = "button";
-    followButton.textContent = "Follow This Complaint";
-
-    followButton.addEventListener("click", async function() {
-
-        try {
-            followButton.disabled = true;
-            followButton.textContent = "Following...";
-
-            const result = await apiRequest(
-                API.followComplaint(existing.id),
-                {
-                    method: "POST"
-                }
-            );
-
-            followButton.textContent = "Following";
-
-            alert(
-                result.message ||
-                "You are now following complaint #" + existing.id
-            );
-
-        } catch (error) {
-
-            followButton.disabled = false;
-            followButton.textContent = "Follow This Complaint";
-
-            alert(error.message);
-        }
-    });
-
-    messageBox.appendChild(heading);
-    messageBox.appendChild(details);
-    messageBox.appendChild(viewButton);
-    messageBox.appendChild(followButton);
-}
-
-// ======================================
-// SUBMIT COMPLAINT + DUPLICATE DETECTION
-// ======================================
-
-complaintForm.addEventListener("submit", async function(event) {
-
-    event.preventDefault();
-
-    clearMessage("complaintMessage");
-
-    if (!currentUser) {
-        showPage("loginPage");
-
-        showMessage(
-            "loginMessage",
-            "Please login before submitting a complaint.",
-            "error"
-        );
-
-        return;
+    if (!currentUser.name) {
+      try {
+        const profile = await apiRequest(API.profile);
+        currentUser = profile.user || profile;
+      } catch {}
     }
 
-    if (isSubmitting) return;
+    showCitizenDashboard();
+    $("loginForm").reset();
 
-    for (let i = 0; i < steps.length; i++) {
-        if (!validateStep(i)) {
-            currentStep = i;
-            showStep(i);
-            return;
-        }
-    }
-
-    try {
-        isSubmitting = true;
-        submitBtn.disabled = true;
-        submitBtn.textContent = "Checking and submitting...";
-
-        const formData = new FormData(complaintForm);
-
-        let result;
-
-        try {
-            result = await apiRequest(API.complaints, {
-                method: "POST",
-                body: formData
-            });
-
-        } catch (error) {
-
-            if (
-                error.status === 409 &&
-                error.data &&
-                error.data.duplicate === true
-            ) {
-
-                const existing =
-                    error.data.existing_complaint;
-
-                showDuplicateComplaint(existing);
-
-                return;
-            }
-
-            throw error;
-        }
-
-        alert(
-            "Complaint submitted successfully!\n\n" +
-            "Your Complaint ID: " + result.complaint_id +
-            "\n\nPlease save this ID."
-        );
-
-        complaintForm.reset();
-
-        document.getElementById("complaintName").value =
-            currentUser.name;
-
-        currentStep = 0;
-        showStep(currentStep);
-
-        showMessage(
-            "complaintMessage",
-            "Complaint submitted successfully! ID: " +
-            result.complaint_id,
-            "success"
-        );
-
-    } catch (error) {
-
-        showMessage(
-            "complaintMessage",
-            error.message,
-            "error"
-        );
-
-    } finally {
-        isSubmitting = false;
-        submitBtn.disabled = false;
-        submitBtn.textContent = "Submit Complaint";
-    }
+  } catch (error) {
+    showMessage("authMessage", error.message, "error");
+  }
 });
 
-// ======================================
-// MY COMPLAINTS
-// ======================================
+/* ADMIN LOGIN */
+
+$("adminLoginForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  hideMessage("authMessage");
+
+  try {
+    await apiRequest(API.adminLogin, {
+      method: "POST",
+      body: {
+        username: $("adminUsername").value.trim(),
+        password: $("adminPassword").value
+      }
+    });
+
+    $("adminLoginForm").reset();
+    showAdminDashboard();
+
+  } catch (error) {
+    showMessage("authMessage", error.message, "error");
+  }
+});
+
+/* LOGOUT */
+
+async function logoutCitizen() {
+  try {
+    await apiRequest(API.logout, { method: "POST" });
+  } catch (error) {
+    console.error(error);
+  }
+
+  currentUser = null;
+  showAuth();
+}
+
+async function logoutAdmin() {
+  try {
+    await apiRequest(API.adminLogout, { method: "POST" });
+  } catch (error) {
+    console.error(error);
+  }
+
+  showAuth();
+}
+
+/* PROFILE */
+
+async function loadProfile() {
+  try {
+    const data = await apiRequest(API.profile);
+    const user = data.user || data;
+
+    currentUser = user;
+
+    $("profileName").value = user.name || "";
+    $("profileEmail").value = user.email || "";
+    $("profilePhone").value = user.phone || "";
+
+  } catch (error) {
+    showMessage("profileMessage", error.message, "error");
+  }
+}
+
+$("profileForm").addEventListener("submit", async event => {
+  event.preventDefault();
+
+  try {
+    const data = await apiRequest(API.profile, {
+      method: "PATCH",
+      body: {
+        name: $("profileName").value.trim(),
+        phone: $("profilePhone").value.trim()
+      }
+    });
+
+    currentUser = data.user || data;
+
+    showMessage(
+      "profileMessage",
+      data.message || "Profile updated successfully.",
+      "success"
+    );
+
+    $("welcomeText").textContent =
+      "Welcome, " + $("profileName").value.trim();
+
+  } catch (error) {
+    showMessage("profileMessage", error.message, "error");
+  }
+});
+
+/* COMPLAINT FORM STEPS */
+
+function showStep(step) {
+  const steps = document.querySelectorAll("#complaintForm .step");
+
+  steps.forEach((element, index) => {
+    element.classList.toggle("active", index === step);
+  });
+
+  currentStep = step;
+
+  $("backBtn").disabled = step === 0;
+
+  $("nextBtn").classList.toggle(
+    "hidden",
+    step === steps.length - 1
+  );
+
+  $("submitBtn").classList.toggle(
+    "hidden",
+    step !== steps.length - 1
+  );
+
+  $("progressBar").style.width =
+    ((step + 1) / steps.length * 100) + "%";
+}
+
+function validateCurrentStep() {
+  const step = document.querySelectorAll(
+    "#complaintForm .step"
+  )[currentStep];
+
+  const fields = step.querySelectorAll(
+    "input[required], select[required], textarea[required]"
+  );
+
+  for (const field of fields) {
+    if (!field.checkValidity()) {
+      field.reportValidity();
+      return false;
+    }
+  }
+
+  return true;
+}
+
+function nextStep() {
+  if (!validateCurrentStep()) return;
+
+  const total = document.querySelectorAll(
+    "#complaintForm .step"
+  ).length;
+
+  if (currentStep < total - 1) {
+    showStep(currentStep + 1);
+  }
+}
+
+function previousStep() {
+  if (currentStep > 0) {
+    showStep(currentStep - 1);
+  }
+}
+
+showStep(0);
+
+/* GPS LOCATION */
+
+function getCurrentLocation() {
+  const message = $("gpsMessage");
+
+  if (!navigator.geolocation) {
+    message.textContent = "GPS is not supported by this browser.";
+    return;
+  }
+
+  message.textContent = "Getting your current location...";
+
+  navigator.geolocation.getCurrentPosition(
+    position => {
+      const latitude = position.coords.latitude;
+      const longitude = position.coords.longitude;
+
+      $("latitude").value = latitude;
+      $("longitude").value = longitude;
+
+      message.textContent =
+        "GPS location captured successfully.";
+
+      if (!$("location").value.trim()) {
+        $("location").value =
+          "GPS coordinates: " +
+          latitude.toFixed(6) + ", " +
+          longitude.toFixed(6);
+      }
+    },
+
+    error => {
+      let messageText =
+        "Could not get GPS location. Enter location manually.";
+
+      if (error.code === 1) {
+        messageText =
+          "Location permission denied. Enter location manually.";
+      }
+
+      if (error.code === 3) {
+        messageText =
+          "GPS timed out. Try again or enter location manually.";
+      }
+
+      message.textContent = messageText;
+    },
+
+    {
+      enableHighAccuracy: true,
+      timeout: 15000,
+      maximumAge: 0
+    }
+  );
+}
+
+/* SUBMIT COMPLAINT */
+
+$("complaintForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  hideMessage("submitMessage");
+
+  if (!validateCurrentStep()) return;
+
+  const photo = $("photo").files[0];
+
+  if (photo && photo.size > 5 * 1024 * 1024) {
+    showMessage(
+      "submitMessage",
+      "Photo must be 5 MB or smaller.",
+      "error"
+    );
+    return;
+  }
+
+  if (
+    photo &&
+    !["image/png", "image/jpeg"].includes(photo.type)
+  ) {
+    showMessage(
+      "submitMessage",
+      "Only PNG, JPG and JPEG photos are allowed.",
+      "error"
+    );
+    return;
+  }
+
+  const formData = new FormData();
+
+  formData.append("name", $("complaintName").value.trim());
+  formData.append("category", $("category").value);
+  formData.append("description", $("description").value.trim());
+  formData.append("location", $("location").value.trim());
+  formData.append("latitude", $("latitude").value);
+  formData.append("longitude", $("longitude").value);
+
+  if (photo) {
+    formData.append("photo", photo);
+  }
+
+  $("submitBtn").disabled = true;
+  $("submitBtn").textContent = "Submitting...";
+
+  try {
+    const data = await apiRequest(API.complaints, {
+      method: "POST",
+      body: formData
+    });
+
+    const complaint = data.complaint || data;
+    const complaintId = complaint.id || data.complaint_id;
+
+    showMessage(
+      "submitMessage",
+      "Complaint submitted successfully. Complaint ID: " +
+      (complaintId || "Check My Complaints"),
+      "success"
+    );
+
+    $("complaintForm").reset();
+    $("complaintName").value = currentUser?.name || "";
+    $("latitude").value = "";
+    $("longitude").value = "";
+
+    showStep(0);
+    loadMyComplaints();
+
+  } catch (error) {
+
+    if (error.status === 409 && error.data?.duplicate) {
+      const existing = error.data.existing_complaint || {};
+      const existingId = Number(existing.id);
+
+      $("submitMessage").className = "message";
+
+      $("submitMessage").innerHTML =
+        "A similar complaint already exists." +
+        (existingId
+          ? `<p>Existing Complaint ID: <strong>${existingId}</strong></p>
+             <button type="button" onclick="trackComplaint(${existingId})">View Existing Complaint</button>
+             <button type="button" onclick="followComplaint(${existingId})">Follow Complaint</button>`
+          : "");
+
+      $("submitMessage").classList.remove("hidden");
+
+    } else {
+      showMessage("submitMessage", error.message, "error");
+    }
+
+  } finally {
+    $("submitBtn").disabled = false;
+    $("submitBtn").textContent = "Submit Complaint";
+  }
+});
+/* COMPLAINT CARD */
+
+function complaintCard(complaint, showFollow = true) {
+  const id = Number(complaint.id);
+
+  return `
+    <div class="item">
+      <h3>Complaint #${escapeHTML(id)}</h3>
+
+      <p><strong>Category:</strong>
+        ${escapeHTML(complaint.category)}
+      </p>
+
+      <p><strong>Description:</strong>
+        ${escapeHTML(complaint.description)}
+      </p>
+
+      <p><strong>Location:</strong>
+        ${escapeHTML(complaint.location)}
+      </p>
+
+      <p><strong>Status:</strong>
+        <span class="status">
+          ${escapeHTML(complaint.status || "Pending")}
+        </span>
+      </p>
+
+      ${complaint.assigned_worker
+        ? `<p><strong>Assigned Worker:</strong>
+            ${escapeHTML(complaint.assigned_worker)}</p>`
+        : ""}
+
+      ${complaint.photo
+        ? `<p>
+            <a href="${API_BASE}/uploads/${encodeURIComponent(complaint.photo)}"
+               target="_blank" rel="noopener">
+              View Complaint Photo
+            </a>
+          </p>`
+        : ""}
+
+      <div class="actions">
+        <button onclick="trackComplaint(${id})">Track / History</button>
+
+        ${showFollow
+          ? `<button onclick="followComplaint(${id})">Follow</button>`
+          : ""}
+      </div>
+    </div>
+  `;
+}
+
+/* MY COMPLAINTS */
 
 async function loadMyComplaints() {
+  const container = $("myComplaintsList");
 
-    const container =
-        document.getElementById("myComplaintsList");
+  container.innerHTML = "<p>Loading complaints...</p>";
 
-    container.textContent = "Loading your complaints...";
+  try {
+    const data = await apiRequest(API.myComplaints);
 
-    try {
-        const complaints = await apiRequest(API.myComplaints);
+    const complaints = Array.isArray(data)
+      ? data
+      : (data.complaints || []);
 
-        container.replaceChildren();
-
-        if (!complaints.length) {
-            container.textContent =
-                "You have not submitted any complaints yet.";
-            return;
-        }
-
-        complaints.forEach(complaint => {
-
-            const card = document.createElement("div");
-            card.className = "card";
-
-            const details = document.createElement("p");
-
-            details.textContent =
-                "Complaint ID: " + complaint.id +
-                "\nCategory: " + complaint.category +
-                "\nDescription: " + complaint.description +
-                "\nLocation: " + complaint.location +
-                "\nStatus: " + complaint.status;
-
-            card.appendChild(details);
-            container.appendChild(card);
-        });
-
-    } catch (error) {
-        container.textContent = error.message;
+    if (!complaints.length) {
+      container.innerHTML =
+        "<p>You have not submitted any complaints yet.</p>";
+      return;
     }
+
+    container.innerHTML = complaints
+      .map(item => complaintCard(item, true))
+      .join("");
+
+  } catch (error) {
+    container.innerHTML =
+      `<p class="error">${escapeHTML(error.message)}</p>`;
+  }
 }
 
-document.getElementById("refreshComplaints")
-.addEventListener("click", loadMyComplaints);
+/* FOLLOW COMPLAINT */
 
-// ======================================
-// TRACK COMPLAINT
-// ======================================
+async function followComplaint(id) {
+  try {
+    const data = await apiRequest(
+      API_BASE + "/complaints/" + Number(id) + "/follow",
+      { method: "POST" }
+    );
 
-document.getElementById("trackForm")
-.addEventListener("submit", async function(event) {
+    alert(data.message || "Complaint followed successfully.");
 
-    event.preventDefault();
+    await loadFollowedComplaints();
 
-    const id =
-        document.getElementById("trackComplaintId").value.trim();
+  } catch (error) {
+    alert(error.message);
+  }
+}
 
-    const resultBox =
-        document.getElementById("trackResult");
+/* UNFOLLOW COMPLAINT */
 
-    const button =
-        document.getElementById("trackBtn");
+async function unfollowComplaint(id) {
+  try {
+    const data = await apiRequest(
+      API_BASE + "/complaints/" + Number(id) + "/follow",
+      { method: "DELETE" }
+    );
 
-    if (!/^[1-9]\d*$/.test(id)) {
-        resultBox.textContent = "Enter a valid complaint ID.";
-        resultBox.className = "track-result error";
-        return;
-    }
+    alert(data.message || "Complaint unfollowed.");
 
-    try {
-        button.disabled = true;
-        button.textContent = "Checking...";
+    loadFollowedComplaints();
 
-        const complaint = await apiRequest(
-            API.complaints + "/" + encodeURIComponent(id)
-        );
+  } catch (error) {
+    alert(error.message);
+  }
+}
 
-        resultBox.textContent =
-            "Complaint ID: " + complaint.id +
-            "\nCategory: " + complaint.category +
-            "\nDescription: " + complaint.description +
-            "\nLocation: " + complaint.location +
-            "\nStatus: " + (complaint.status || "Pending");
-
-        resultBox.className = "track-result success";
-
-    } catch (error) {
-
-        resultBox.textContent = error.message;
-        resultBox.className = "track-result error";
-
-    } finally {
-        button.disabled = false;
-        button.textContent = "Check Status";
-    }
-});
-
-// ======================================
-// FOLLOWED COMPLAINTS
-// ======================================
+/* FOLLOWED COMPLAINTS */
 
 async function loadFollowedComplaints() {
+  const container = $("followedComplaintsList");
 
-    try {
-        const complaints =
-            await apiRequest(API.followedComplaints);
+  container.innerHTML =
+    "<p>Loading followed complaints...</p>";
 
-        console.log("Followed complaints:", complaints);
+  try {
+    const data = await apiRequest(API.followed);
 
-    } catch (error) {
-        console.error(
-            "Could not load followed complaints:",
-            error.message
-        );
+    const complaints = Array.isArray(data)
+      ? data
+      : (data.complaints || data.followed_complaints || []);
+
+    if (!complaints.length) {
+      container.innerHTML =
+        "<p>You are not following any complaints yet. " +
+        "Open My Complaints and press Follow.</p>";
+      return;
     }
+
+    container.innerHTML = complaints.map(complaint => {
+      const id = Number(complaint.id);
+
+      return `
+        <div class="item">
+          <h3>Complaint #${escapeHTML(id)}</h3>
+
+          <p><strong>Category:</strong>
+            ${escapeHTML(complaint.category)}
+          </p>
+
+          <p><strong>Description:</strong>
+            ${escapeHTML(complaint.description)}
+          </p>
+
+          <p><strong>Location:</strong>
+            ${escapeHTML(complaint.location)}
+          </p>
+
+          <p><strong>Status:</strong>
+            <span class="status">
+              ${escapeHTML(complaint.status || "Pending")}
+            </span>
+          </p>
+
+          <div class="actions">
+            <button onclick="trackComplaint(${id})">Track</button>
+            <button class="danger"
+              onclick="unfollowComplaint(${id})">
+              Unfollow
+            </button>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+  } catch (error) {
+    container.innerHTML =
+      `<p class="error">${escapeHTML(error.message)}</p>`;
+  }
 }
 
-// ======================================
-// INITIALIZE
-// ======================================
+/* TRACK COMPLAINT */
 
-showStep(currentStep);
+$("trackForm").addEventListener("submit", event => {
+  event.preventDefault();
 
-checkSession();
+  trackComplaint(
+    Number($("trackComplaintId").value)
+  );
+});
 
-console.log("Public Grievance System loaded successfully");
+async function trackComplaint(id) {
+  id = Number(id);
+
+  if (!Number.isInteger(id) || id < 1) {
+    alert("Enter a valid Complaint ID.");
+    return;
+  }
+
+  showCitizenTab("trackSection");
+
+  $("trackComplaintId").value = id;
+
+  $("trackResult").innerHTML =
+    "<p>Loading complaint details...</p>";
+
+  try {
+    const complaint = await apiRequest(
+      API.complaints + "/" + id
+    );
+
+    $("trackResult").innerHTML = `
+      <div class="item">
+        <h3>Complaint #${escapeHTML(complaint.id)}</h3>
+
+        <p><strong>Name:</strong>
+          ${escapeHTML(complaint.name)}
+        </p>
+
+        <p><strong>Category:</strong>
+          ${escapeHTML(complaint.category)}
+        </p>
+
+        <p><strong>Description:</strong>
+          ${escapeHTML(complaint.description)}
+        </p>
+
+        <p><strong>Location:</strong>
+          ${escapeHTML(complaint.location)}
+        </p>
+
+        <p><strong>Status:</strong>
+          <span class="status">
+            ${escapeHTML(complaint.status || "Pending")}
+          </span>
+        </p>
+
+        ${complaint.assigned_worker
+          ? `<p><strong>Assigned Worker:</strong>
+              ${escapeHTML(complaint.assigned_worker)}</p>`
+          : ""}
+      </div>
+
+      <h3>Status History</h3>
+      <div id="historyResult">Loading history...</div>
+    `;
+
+    loadComplaintHistory(id);
+
+  } catch (error) {
+    $("trackResult").innerHTML =
+      `<p class="error">${escapeHTML(error.message)}</p>`;
+  }
+}
+
+/* COMPLAINT HISTORY */
+
+async function loadComplaintHistory(id) {
+  const container = $("historyResult");
+
+  if (!container) return;
+
+  try {
+    const data = await apiRequest(
+      API_BASE + "/complaints/" + Number(id) + "/history"
+    );
+
+    const history = Array.isArray(data)
+      ? data
+      : (data.history || []);
+
+    if (!history.length) {
+      container.innerHTML =
+        "<p>No status history available.</p>";
+      return;
+    }
+
+    container.innerHTML = history.map(item => `
+      <div class="item">
+        <strong>${escapeHTML(item.status || "Update")}</strong>
+
+        <p>${escapeHTML(item.note || "")}</p>
+
+        <p class="small">
+          ${escapeHTML(item.created_at || "")}
+        </p>
+      </div>
+    `).join("");
+
+  } catch (error) {
+    container.innerHTML =
+      `<p>${escapeHTML(error.message)}</p>`;
+  }
+}
+
+/* CITIZEN FEEDBACK FUNCTION */
+
+async function submitFeedback(id) {
+  const ratingElement = $("rating-" + id);
+  const commentElement = $("comment-" + id);
+
+  if (!ratingElement) return;
+
+  const rating = Number(ratingElement.value);
+  const comment = commentElement
+    ? commentElement.value.trim()
+    : "";
+
+  if (rating < 1 || rating > 5) {
+    alert("Select a rating between 1 and 5.");
+    return;
+  }
+
+  try {
+    const data = await apiRequest(
+      API_BASE + "/complaints/" + Number(id) + "/feedback",
+      {
+        method: "POST",
+        body: { rating, comment }
+      }
+    );
+
+    alert(data.message || "Feedback submitted successfully.");
+
+  } catch (error) {
+    alert(error.message);
+  }
+}
+
+/* ADMIN COMPLAINTS */
+
+async function loadAdminComplaints() {
+  const container = $("adminComplaintsList");
+
+  container.innerHTML = "<p>Loading complaints...</p>";
+
+  try {
+    const data = await apiRequest(API.complaints);
+
+    allAdminComplaints = Array.isArray(data)
+      ? data
+      : (data.complaints || []);
+
+    updateAdminStatistics();
+    filterAdminComplaints();
+
+  } catch (error) {
+    container.innerHTML =
+      `<p class="error">${escapeHTML(error.message)}</p>`;
+  }
+}
+
+/* ADMIN STATISTICS */
+
+function updateAdminStatistics() {
+  $("totalCount").textContent =
+    allAdminComplaints.length;
+
+  $("pendingCount").textContent =
+    allAdminComplaints.filter(c =>
+      String(c.status).toLowerCase() === "pending"
+    ).length;
+
+  $("progressCount").textContent =
+    allAdminComplaints.filter(c =>
+      String(c.status).toLowerCase() === "in progress"
+    ).length;
+
+  $("resolvedCount").textContent =
+    allAdminComplaints.filter(c =>
+      String(c.status).toLowerCase() === "resolved"
+    ).length;
+}
+
+/* ADMIN SEARCH AND FILTER */
+
+function filterAdminComplaints() {
+  const search = $("searchInput").value.trim().toLowerCase();
+  const status = $("statusFilter").value.toLowerCase();
+
+  const filtered = allAdminComplaints.filter(complaint => {
+    const combined = [
+      complaint.id,
+      complaint.name,
+      complaint.category,
+      complaint.description,
+      complaint.location
+    ].join(" ").toLowerCase();
+
+    const matchesSearch = combined.includes(search);
+
+    const matchesStatus =
+      !status ||
+      String(complaint.status).toLowerCase() === status;
+
+    return matchesSearch && matchesStatus;
+  });
+
+  displayAdminComplaints(filtered);
+}
+
+/* DISPLAY ADMIN COMPLAINTS */
+
+function displayAdminComplaints(complaints) {
+  const container = $("adminComplaintsList");
+
+  if (!complaints.length) {
+    container.innerHTML = "<p>No complaints found.</p>";
+    return;
+  }
+
+  container.innerHTML = complaints.map(complaint => {
+    const id = Number(complaint.id);
+    const status = complaint.status || "Pending";
+
+    return `
+      <div class="item">
+
+        <h3>Complaint #${escapeHTML(id)}</h3>
+
+        <p><strong>Citizen:</strong>
+          ${escapeHTML(complaint.name)}
+        </p>
+
+        <p><strong>Category:</strong>
+          ${escapeHTML(complaint.category)}
+        </p>
+
+        <p><strong>Description:</strong>
+          ${escapeHTML(complaint.description)}
+        </p>
+
+        <p><strong>Location:</strong>
+          ${escapeHTML(complaint.location)}
+        </p>
+
+        <p><strong>Citizen Email:</strong>
+          ${escapeHTML(complaint.citizen_email || "")}
+        </p>
+
+        <p><strong>Citizen Phone:</strong>
+          ${escapeHTML(complaint.citizen_phone || "")}
+        </p>
+
+        <p><strong>Current Status:</strong>
+          <span class="status">${escapeHTML(status)}</span>
+        </p>
+
+        <label>Update Status</label>
+
+        <select id="status-${id}">
+          <option ${status === "Pending" ? "selected" : ""}>Pending</option>
+          <option ${status === "In Progress" ? "selected" : ""}>In Progress</option>
+          <option ${status === "Resolved" ? "selected" : ""}>Resolved</option>
+        </select>
+
+        <label>Status Note</label>
+
+        <input id="note-${id}"
+          type="text"
+          placeholder="Enter update note">
+
+        <button onclick="updateComplaintStatus(${id})">
+          Update Status
+        </button>
+
+        <hr>
+
+        <label>Assign Worker</label>
+
+        <input id="worker-${id}"
+          type="text"
+          value="${escapeHTML(complaint.assigned_worker || "")}"
+          placeholder="Worker name">
+
+        <button class="secondary"
+          onclick="assignWorker(${id})">
+          Assign Worker
+        </button>
+
+        <button class="secondary"
+          onclick="adminViewHistory(${id})">
+          View History
+        </button>
+
+        <div id="admin-history-${id}"></div>
+
+      </div>
+    `;
+  }).join("");
+}
+
+/* UPDATE COMPLAINT STATUS */
+
+async function updateComplaintStatus(id) {
+  const status = $("status-" + id).value;
+  const note = $("note-" + id).value.trim();
+
+  try {
+    const data = await apiRequest(
+      API.complaints + "/" + Number(id),
+      {
+        method: "PATCH",
+        body: { status, note }
+      }
+    );
+
+    alert(data.message || "Complaint status updated.");
+
+    loadAdminComplaints();
+
+  } catch (error) {
+    alert(error.message);
+  }
+}
+
+/* ASSIGN WORKER */
+
+async function assignWorker(id) {
+  const worker = $("worker-" + id).value.trim();
+
+  if (!worker) {
+    alert("Enter worker name.");
+    return;
+  }
+
+  try {
+    const data = await apiRequest(
+      API.complaints + "/" + Number(id) + "/assign",
+      {
+        method: "PATCH",
+        body: { worker }
+      }
+    );
+
+    alert(data.message || "Worker assigned successfully.");
+
+    loadAdminComplaints();
+
+  } catch (error) {
+    alert(error.message);
+  }
+}
+
+/* ADMIN HISTORY */
+
+async function adminViewHistory(id) {
+  const container = $("admin-history-" + id);
+
+  container.innerHTML = "<p>Loading history...</p>";
+
+  try {
+    const data = await apiRequest(
+      API_BASE + "/complaints/" + Number(id) + "/history"
+    );
+
+    const history = Array.isArray(data)
+      ? data
+      : (data.history || []);
+
+    if (!history.length) {
+      container.innerHTML = "<p>No history available.</p>";
+      return;
+    }
+
+    container.innerHTML = history.map(item => `
+      <div class="item">
+        <strong>${escapeHTML(item.status || "Update")}</strong>
+        <p>${escapeHTML(item.note || "")}</p>
+        <p class="small">${escapeHTML(item.created_at || "")}</p>
+      </div>
+    `).join("");
+
+  } catch (error) {
+    container.innerHTML =
+      `<p class="error">${escapeHTML(error.message)}</p>`;
+  }
+}
+
+/* ADMIN ANALYTICS */
+
+async function loadAnalytics() {
+  const container = $("analyticsResult");
+
+  container.innerHTML = "<p>Loading analytics...</p>";
+
+  try {
+    const data = await apiRequest(API.analytics);
+
+    container.innerHTML = `
+      <div class="item">
+        <pre style="white-space:pre-wrap;overflow-wrap:anywhere">
+${escapeHTML(JSON.stringify(data, null, 2))}
+        </pre>
+      </div>
+    `;
+
+  } catch (error) {
+    container.innerHTML =
+      `<p class="error">${escapeHTML(error.message)}</p>`;
+  }
+}
+
+/* DELAYED COMPLAINTS */
+
+async function loadDelayedComplaints() {
+  const container = $("delayedResult");
+
+  const days = Math.max(
+    1,
+    Number($("delayDays").value) || 7
+  );
+
+  container.innerHTML =
+    "<p>Checking delayed complaints...</p>";
+
+  try {
+    const data = await apiRequest(
+      API.delayed + "?days=" + encodeURIComponent(days)
+    );
+
+    const complaints = Array.isArray(data)
+      ? data
+      : (data.complaints || []);
+
+    if (!complaints.length) {
+      container.innerHTML =
+        "<p>No delayed complaints found.</p>";
+      return;
+    }
+
+    container.innerHTML = complaints
+      .map(complaint => complaintCard(complaint, false))
+      .join("");
+
+  } catch (error) {
+    container.innerHTML =
+      `<p class="error">${escapeHTML(error.message)}</p>`;
+  }
+}
+
+/* INITIAL SETUP */
+
+showAuth();
