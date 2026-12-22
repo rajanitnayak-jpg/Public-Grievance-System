@@ -4,564 +4,261 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Public Grievance System</title>
-
 <style>
-* {
-    box-sizing: border-box;
-    margin: 0;
-    padding: 0;
-    font-family: Arial, sans-serif;
-}
-
-body {
-    background: #f1f5f9;
-    min-height: 100vh;
-    padding: 15px;
-}
-
-.container {
-    max-width: 500px;
-    margin: 25px auto;
-    background: white;
-    padding: 25px;
-    border-radius: 16px;
-    box-shadow: 0 4px 15px rgba(0,0,0,.08);
-}
-
-.header {
-    text-align: center;
-    margin-bottom: 25px;
-}
-
-.header h1 {
-    color: #173b70;
-    font-size: 25px;
-    margin-bottom: 8px;
-}
-
-.header p {
-    color: #64748b;
-    font-size: 14px;
-}
-
-h2 {
-    color: #1e293b;
-    font-size: 20px;
-    margin-bottom: 10px;
-}
-
-.subtitle {
-    color: #64748b;
-    font-size: 13px;
-    margin-bottom: 20px;
-}
-
-input, select, textarea {
-    width: 100%;
-    padding: 13px;
-    border: 1px solid #cbd5e1;
-    border-radius: 8px;
-    margin: 8px 0 18px;
-    font-size: 15px;
-    background: white;
-}
-
-textarea {
-    min-height: 100px;
-    resize: vertical;
-}
-
-label {
-    display: block;
-    color: #334155;
-    font-weight: bold;
-    font-size: 14px;
-}
-
-button {
-    padding: 13px;
-    border: none;
-    border-radius: 8px;
-    background: #2563eb;
-    color: white;
-    font-size: 14px;
-    font-weight: bold;
-    cursor: pointer;
-}
-
-button:disabled {
-    opacity: .6;
-    cursor: not-allowed;
-}
-
-.primary {
-    width: 100%;
-}
-
-.secondary {
-    background: #64748b;
-}
-
-.danger {
-    background: #dc2626;
-}
-
-.link-btn {
-    background: none;
-    color: #2563eb;
-    padding: 5px;
-}
-
-.page {
-    display: none;
-}
-
-.page.active {
-    display: block;
-}
-
-.navigation {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 7px;
-    margin-bottom: 22px;
-}
-
-.navigation button {
-    flex: 1;
-    min-width: 90px;
-    padding: 11px 5px;
-    background: #e2e8f0;
-    color: #334155;
-}
-
-.navigation button.active {
-    background: #2563eb;
-    color: white;
-}
-
-.progress {
-    display: flex;
-    gap: 6px;
-    margin-bottom: 22px;
-}
-
-.progress span {
-    height: 6px;
-    flex: 1;
-    background: #e2e8f0;
-    border-radius: 10px;
-}
-
-.progress span.active {
-    background: #2563eb;
-}
-
-.step {
-    display: none;
-}
-
-.step.active {
-    display: block;
-}
-
-.buttons {
-    display: flex;
-    gap: 10px;
-}
-
-.buttons button {
-    flex: 1;
-}
-
-.message {
-    display: none;
-    padding: 12px;
-    border-radius: 8px;
-    margin: 15px 0;
-    font-size: 14px;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-}
-
-.message.success {
-    display: block;
-    background: #dcfce7;
-    color: #166534;
-}
-
-.message.error {
-    display: block;
-    background: #fee2e2;
-    color: #991b1b;
-}
-
-.card {
-    padding: 15px;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-radius: 10px;
-    margin-bottom: 12px;
-    line-height: 1.7;
-    overflow-wrap: anywhere;
-}
-
-.card button {
-    margin-top: 10px;
-}
-
-.footer {
-    text-align: center;
-    color: #94a3b8;
-    font-size: 12px;
-    margin-top: 25px;
-}
-
-.small-text {
-    font-size: 13px;
-    text-align: center;
-    margin-top: 15px;
-    color: #64748b;
-}
-
-#userWelcome {
-    color: #2563eb;
-    font-size: 14px;
-    margin-bottom: 15px;
-}
-
-.track-result {
-    display: none;
-    padding: 15px;
-    border-radius: 8px;
-    margin-top: 15px;
-    white-space: pre-wrap;
-    line-height: 1.8;
-}
-
-.track-result.success {
-    display: block;
-    background: #dcfce7;
-    color: #166534;
-}
-
-.track-result.error {
-    display: block;
-    background: #fee2e2;
-    color: #991b1b;
-}
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f3f6fb;color:#202938}
+header{background:#173b70;color:white;padding:18px 5%;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+header h1{font-size:22px;margin:0}
+main{max-width:1050px;margin:25px auto;padding:0 15px}
+.card{background:white;padding:22px;margin-bottom:18px;border-radius:12px;box-shadow:0 3px 14px #0000000c}
+h2,h3{color:#173b70}
+input,select,textarea{width:100%;padding:12px;margin:7px 0 14px;border:1px solid #cbd5e1;border-radius:7px;font-size:15px}
+textarea{min-height:100px;resize:vertical}
+button{background:#1769aa;color:white;border:0;padding:11px 16px;border-radius:7px;cursor:pointer;margin:4px}
+button:hover{background:#104d80}
+button.secondary{background:#64748b}
+button.danger{background:#b42318}
+button.success{background:#16834a}
+button:disabled{opacity:.6;cursor:not-allowed}
+nav{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:15px}
+nav button{font-size:14px}
+.hidden{display:none!important}
+.message{padding:12px;border-radius:7px;margin:12px 0;background:#e8f2ff;color:#174777}
+.error{background:#ffeded;color:#9b1c1c}
+.success-msg{background:#e8f8ee;color:#176b38}
+.item{border:1px solid #dce3ec;border-radius:9px;padding:15px;margin:12px 0}
+.item p{margin:7px 0;line-height:1.5}
+.status{display:inline-block;padding:5px 9px;border-radius:20px;background:#e7edf5;font-size:13px;font-weight:bold}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.stat{background:#edf4fc;padding:16px;border-radius:9px;text-align:center}
+.stat strong{display:block;font-size:25px;color:#173b70;margin-top:7px}
+.step{display:none}
+.step.active{display:block}
+.progress{height:8px;background:#e1e7ef;border-radius:10px;overflow:hidden;margin:12px 0 20px}
+#progressBar{height:100%;width:25%;background:#1769aa;transition:.2s}
+.small{font-size:13px;color:#64748b}
+.actions{display:flex;flex-wrap:wrap;gap:5px}
+hr{border:0;border-top:1px solid #e1e7ef;margin:18px 0}
+footer{text-align:center;color:#64748b;padding:20px}
+@media(max-width:600px){header{padding:15px}header h1{font-size:18px}.card{padding:16px}button{padding:10px 12px}}
 </style>
 </head>
-
 <body>
 
-<div class="container">
+<header>
+  <h1>Public Grievance System</h1>
+  <span id="headerUser">Citizen Portal</span>
+</header>
 
-<div class="header">
-    <h1>Public Grievance</h1>
-    <p>Report your civic issues easily</p>
-</div>
+<main>
 
-<!-- LOGIN PAGE -->
-<section id="loginPage" class="page active">
+<!-- HOME / AUTH -->
+<section id="authSection" class="card">
+  <h2>Welcome</h2>
+  <p>Register or login to submit and track public complaints.</p>
 
-    <h2>Citizen Login</h2>
-    <p class="subtitle">Login to access your account.</p>
-
-    <form id="loginForm">
-
-        <label>Email Address</label>
-        <input type="email" id="loginEmail"
-               placeholder="Enter your email" required>
-
+  <div class="grid">
+    <div>
+      <h3>Citizen Login</h3>
+      <form id="loginForm">
+        <label>Email</label>
+        <input type="email" id="loginEmail" required>
         <label>Password</label>
-        <input type="password" id="loginPassword"
-               placeholder="Enter password" required>
+        <input type="password" id="loginPassword" required>
+        <button type="submit">Login</button>
+      </form>
+    </div>
 
-        <button class="primary" id="loginBtn" type="submit">
-            Login
-        </button>
-
-    </form>
-
-    <p class="small-text">
-        New citizen?
-        <button class="link-btn" type="button"
-                onclick="showPage('registerPage')">
-            Create Account
-        </button>
-    </p>
-
-    <div id="loginMessage" class="message"></div>
-</section>
-
-<!-- REGISTER PAGE -->
-<section id="registerPage" class="page">
-
-    <h2>Citizen Registration</h2>
-    <p class="subtitle">Create your account.</p>
-
-    <form id="registerForm">
-
+    <div>
+      <h3>Citizen Registration</h3>
+      <form id="registerForm">
         <label>Full Name</label>
-        <input type="text" id="regName"
-               placeholder="Enter your name" required>
-
-        <label>Email Address</label>
-        <input type="email" id="regEmail"
-               placeholder="Enter your email" required>
-
+        <input type="text" id="registerName" required>
+        <label>Email</label>
+        <input type="email" id="registerEmail" required>
         <label>Phone Number</label>
-        <input type="tel" id="regPhone"
-               placeholder="Enter 10 digit mobile number"
-               pattern="(\+91)?[6-9][0-9]{9}" required>
-
+        <input type="tel" id="registerPhone" required>
         <label>Password</label>
-        <input type="password" id="regPassword"
-               placeholder="Minimum 8 characters"
-               minlength="8" required>
+        <input type="password" id="registerPassword" minlength="6" required>
+        <button type="submit">Register</button>
+      </form>
+    </div>
+  </div>
 
-        <label>Confirm Password</label>
-        <input type="password" id="confirmPassword"
-               placeholder="Confirm password" required>
+  <hr>
+  <h3>Admin Login</h3>
+  <form id="adminLoginForm">
+    <label>Admin Username</label>
+    <input type="text" id="adminUsername" required>
+    <label>Admin Password</label>
+    <input type="password" id="adminPassword" required>
+    <button type="submit">Admin Login</button>
+  </form>
+  <div id="authMessage" class="message hidden"></div>
+</section>
 
-        <button class="primary" id="registerBtn" type="submit">
-            Register
-        </button>
+<!-- CITIZEN DASHBOARD -->
+<section id="citizenSection" class="hidden">
+  <div class="card">
+    <h2 id="welcomeText">Citizen Dashboard</h2>
+    <nav>
+      <button onclick="showCitizenTab('submitSection',this)">Submit Complaint</button>
+      <button onclick="showCitizenTab('myComplaintsSection',this);loadMyComplaints()">My Complaints</button>
+      <button onclick="showCitizenTab('followedSection',this);loadFollowedComplaints()">Followed Complaints</button>
+      <button onclick="showCitizenTab('trackSection',this)">Track Complaint</button>
+      <button onclick="showCitizenTab('profileSection',this);loadProfile()">My Profile</button>
+      <button class="danger" onclick="logoutCitizen()">Logout</button>
+    </nav>
+  </div>
 
+  <!-- SUBMIT -->
+  <section id="submitSection" class="card citizenTab">
+    <h2>Submit a Complaint</h2>
+    <div class="progress"><div id="progressBar"></div></div>
+    <form id="complaintForm">
+      <div class="step active">
+        <h3>Step 1: Personal Details</h3>
+        <label>Your Name</label>
+        <input type="text" id="complaintName" name="name" required>
+        <p class="small">Your registered name will be filled automatically.</p>
+      </div>
+
+      <div class="step">
+        <h3>Step 2: Complaint Category</h3>
+        <label>Select Category</label>
+        <select id="category" name="category" required>
+          <option value="">Select category</option>
+          <option>Road Damage</option>
+          <option>Garbage</option>
+          <option>Water Leakage</option>
+          <option>Streetlight</option>
+          <option>Drainage</option>
+          <option>Other</option>
+        </select>
+      </div>
+
+      <div class="step">
+        <h3>Step 3: Issue Details</h3>
+        <label>Complaint Description</label>
+        <textarea id="description" name="description" required minlength="10" placeholder="Explain the public issue clearly"></textarea>
+        <label>Location / Address</label>
+        <input type="text" id="location" name="location" required placeholder="Enter area, street or landmark">
+        <button type="button" class="secondary" onclick="getCurrentLocation()">Use My Current GPS Location</button>
+        <p id="gpsMessage" class="small">GPS permission is requested only when you press the button.</p>
+        <input type="hidden" id="latitude" name="latitude">
+        <input type="hidden" id="longitude" name="longitude">
+      </div>
+
+      <div class="step">
+        <h3>Step 4: Upload Photo</h3>
+        <label>Complaint Photo (optional)</label>
+        <input type="file" id="photo" name="photo" accept=".png,.jpg,.jpeg,image/png,image/jpeg">
+        <p class="small">Maximum file size: 5 MB. PNG, JPG or JPEG.</p>
+        <p>Please check the details before submitting.</p>
+      </div>
+
+      <div class="actions">
+        <button type="button" id="backBtn" class="secondary" onclick="previousStep()" disabled>Back</button>
+        <button type="button" id="nextBtn" onclick="nextStep()">Next</button>
+        <button type="submit" id="submitBtn" class="success hidden">Submit Complaint</button>
+      </div>
     </form>
+    <div id="submitMessage" class="message hidden"></div>
+  </section>
 
-    <p class="small-text">
-        Already registered?
-        <button class="link-btn" type="button"
-                onclick="showPage('loginPage')">
-            Login
-        </button>
-    </p>
+  <!-- MY COMPLAINTS -->
+  <section id="myComplaintsSection" class="card citizenTab hidden">
+    <h2>My Complaints</h2>
+    <button onclick="loadMyComplaints()">Refresh</button>
+    <div id="myComplaintsList"></div>
+  </section>
 
-    <div id="registerMessage" class="message"></div>
+  <!-- FOLLOWED COMPLAINTS -->
+  <section id="followedSection" class="card citizenTab hidden">
+    <h2>Followed Complaints</h2>
+    <p>Complaints you are following will appear here.</p>
+    <button onclick="loadFollowedComplaints()">Refresh Followed Complaints</button>
+    <div id="followedComplaintsList"></div>
+  </section>
+
+  <!-- TRACK -->
+  <section id="trackSection" class="card citizenTab hidden">
+    <h2>Track Complaint</h2>
+    <form id="trackForm">
+      <label>Complaint ID</label>
+      <input type="number" id="trackComplaintId" min="1" required placeholder="Enter complaint ID">
+      <button type="submit">Track</button>
+    </form>
+    <div id="trackResult"></div>
+  </section>
+
+  <!-- PROFILE -->
+  <section id="profileSection" class="card citizenTab hidden">
+    <h2>My Profile</h2>
+    <form id="profileForm">
+      <label>Name</label>
+      <input type="text" id="profileName" required>
+      <label>Email</label>
+      <input type="email" id="profileEmail" disabled>
+      <label>Phone</label>
+      <input type="tel" id="profilePhone">
+      <button type="submit">Update Profile</button>
+    </form>
+    <div id="profileMessage" class="message hidden"></div>
+  </section>
 </section>
 
-<!-- DASHBOARD -->
-<section id="dashboardPage" class="page">
+<!-- ADMIN DASHBOARD -->
+<section id="adminSection" class="hidden">
+  <div class="card">
+    <h2>Admin Dashboard</h2>
+    <nav>
+      <button onclick="showAdminTab('adminComplaintsSection',this);loadAdminComplaints()">All Complaints</button>
+      <button onclick="showAdminTab('analyticsSection',this);loadAnalytics()">Analytics</button>
+      <button onclick="showAdminTab('delayedSection',this);loadDelayedComplaints()">Delayed Complaints</button>
+      <button class="danger" onclick="logoutAdmin()">Logout</button>
+    </nav>
+  </div>
 
-    <h2>Citizen Dashboard</h2>
-    <p id="userWelcome"></p>
-
-    <div class="navigation">
-
-        <button class="active" id="navSubmit"
-                onclick="showSection('submitSection',this)">
-            Submit
-        </button>
-
-        <button id="navMy"
-                onclick="showSection('mySection',this)">
-            My Complaints
-        </button>
-
-        <button id="navFollowed"
-                onclick="showSection('followedSection',this)">
-            Followed Complaints
-        </button>
-
-        <button id="navTrack"
-                onclick="showSection('trackSection',this)">
-            Track
-        </button>
-
-        <button id="navProfile"
-                onclick="showSection('profileSection',this)">
-            Profile
-        </button>
-
+  <section id="adminComplaintsSection" class="card adminTab">
+    <h2>All Complaints</h2>
+    <div class="grid">
+      <div class="stat">Total<strong id="totalCount">0</strong></div>
+      <div class="stat">Pending<strong id="pendingCount">0</strong></div>
+      <div class="stat">In Progress<strong id="progressCount">0</strong></div>
+      <div class="stat">Resolved<strong id="resolvedCount">0</strong></div>
     </div>
+    <label>Search</label>
+    <input id="searchInput" type="search" placeholder="Search by ID, name, category or location" oninput="filterAdminComplaints()">
+    <label>Filter by Status</label>
+    <select id="statusFilter" onchange="filterAdminComplaints()">
+      <option value="">All Statuses</option>
+      <option>Pending</option>
+      <option>In Progress</option>
+      <option>Resolved</option>
+    </select>
+    <button onclick="loadAdminComplaints()">Refresh Complaints</button>
+    <div id="adminMessage" class="message hidden"></div>
+    <div id="adminComplaintsList"></div>
+  </section>
 
-    <!-- SUBMIT COMPLAINT -->
-    <div id="submitSection">
+  <section id="analyticsSection" class="card adminTab hidden">
+    <h2>Complaint Analytics</h2>
+    <button onclick="loadAnalytics()">Refresh Analytics</button>
+    <div id="analyticsResult"></div>
+  </section>
 
-        <h2>Submit Complaint</h2>
-        <p class="subtitle">Complete all four steps.</p>
-
-        <div class="progress">
-            <span class="active"></span>
-            <span></span>
-            <span></span>
-            <span></span>
-        </div>
-
-        <form id="complaintForm" novalidate>
-
-            <div class="step active">
-                <h2>Step 1: Personal Details</h2>
-
-                <label>Your Name</label>
-                <input type="text" name="name"
-                       id="complaintName" required>
-            </div>
-
-            <div class="step">
-                <h2>Step 2: Issue Category</h2>
-
-                <label>Complaint Category</label>
-                <select name="category" required>
-                    <option value="">Select Issue</option>
-                    <option value="Road Damage">Road Damage</option>
-                    <option value="Garbage">Garbage</option>
-                    <option value="Water Leakage">Water Leakage</option>
-                    <option value="Streetlight">Streetlight</option>
-                    <option value="Drainage">Drainage</option>
-                </select>
-            </div>
-
-            <div class="step">
-                <h2>Step 3: Issue Details</h2>
-
-                <label>Description</label>
-                <textarea name="description"
-                          placeholder="Describe your problem"
-                          required></textarea>
-
-                <label>Location</label>
-                <input type="text" name="location"
-                       placeholder="Enter location" required>
-            </div>
-
-            <div class="step">
-                <h2>Step 4: Upload Photo</h2>
-
-                <label>Upload Photo (Optional)</label>
-                <input type="file" name="photo"
-                       accept="image/png,image/jpeg">
-
-                <p class="subtitle">
-                    Review your details before submitting.
-                </p>
-            </div>
-
-            <div class="buttons">
-
-                <button type="button" id="backBtn"
-                        class="secondary" style="display:none">
-                    Back
-                </button>
-
-                <button type="button" id="nextBtn">
-                    Next
-                </button>
-
-                <button type="submit" id="submitBtn"
-                        style="display:none">
-                    Submit Complaint
-                </button>
-
-            </div>
-
-        </form>
-
-        <div id="complaintMessage" class="message"></div>
-    </div>
-
-    <!-- MY COMPLAINTS -->
-    <div id="mySection" style="display:none">
-
-        <h2>My Complaints</h2>
-        <p class="subtitle">
-            Your submitted complaint history.
-        </p>
-
-        <button type="button" class="primary"
-                id="refreshComplaints">
-            Refresh Complaints
-        </button>
-
-        <div id="myComplaintsList"
-             style="margin-top:18px"></div>
-    </div>
-
-    <!-- FOLLOWED COMPLAINTS -->
-    <div id="followedSection" style="display:none">
-
-        <h2>Followed Complaints</h2>
-
-        <p class="subtitle">
-            Complaints you are following.
-        </p>
-
-        <button type="button" class="primary"
-                onclick="loadFollowedComplaints()">
-            Refresh Followed Complaints
-        </button>
-
-        <div id="followedComplaintsList"
-             style="margin-top:18px"></div>
-
-    </div>
-
-    <!-- TRACK -->
-    <div id="trackSection" style="display:none">
-
-        <h2>Track Complaint</h2>
-        <p class="subtitle">Enter your complaint ID.</p>
-
-        <form id="trackForm">
-
-            <label>Complaint ID</label>
-            <input type="number" id="trackComplaintId"
-                   min="1" required
-                   placeholder="Enter complaint ID">
-
-            <button type="submit" class="primary"
-                    id="trackBtn">
-                Check Status
-            </button>
-
-        </form>
-
-        <div id="trackResult" class="track-result"></div>
-    </div>
-
-    <!-- PROFILE -->
-    <div id="profileSection" style="display:none">
-
-        <h2>My Profile</h2>
-
-        <form id="profileForm">
-
-            <label>Full Name</label>
-            <input type="text" id="profileName" required>
-
-            <label>Email</label>
-            <input type="email" id="profileEmail" disabled>
-
-            <label>Phone Number</label>
-            <input type="tel" id="profilePhone"
-                   pattern="(\+91)?[6-9][0-9]{9}" required>
-
-            <button type="submit" class="primary">
-                Update Profile
-            </button>
-
-        </form>
-
-        <div id="profileMessage" class="message"></div>
-
-        <button type="button" class="primary danger"
-                id="logoutBtn" style="margin-top:15px">
-            Logout
-        </button>
-
-    </div>
-
+  <section id="delayedSection" class="card adminTab hidden">
+    <h2>Delayed Complaints</h2>
+    <label>Older than (days)</label>
+    <input type="number" id="delayDays" value="7" min="1">
+    <button onclick="loadDelayedComplaints()">Check Delayed Complaints</button>
+    <div id="delayedResult"></div>
+  </section>
 </section>
 
-<div class="footer">
-    Public Grievance Reporting System
-</div>
-
-</div>
-
+</main>
+<footer>Public Grievance System</footer>
 <script src="script.js"></script>
-
 </body>
 </html>
