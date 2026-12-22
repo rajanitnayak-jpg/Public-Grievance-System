@@ -1,248 +1,387 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Public Grievance System</title>
 
-    <title>Public Grievance System</title>
+<style>
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: Arial, sans-serif;
+}
 
-    <style>
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-            font-family: Arial, sans-serif;
-        }
+body {
+    background: #f1f5f9;
+    min-height: 100vh;
+    padding: 15px;
+}
 
-        body {
-            background: #f1f5f9;
-            min-height: 100vh;
-            padding: 20px;
-        }
+.container {
+    max-width: 500px;
+    margin: 25px auto;
+    background: white;
+    padding: 25px;
+    border-radius: 16px;
+    box-shadow: 0 4px 15px rgba(0,0,0,.08);
+}
 
-        .container {
-            max-width: 450px;
-            margin: 25px auto;
-            background: white;
-            padding: 25px;
-            border-radius: 16px;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
-        }
+.header {
+    text-align: center;
+    margin-bottom: 25px;
+}
 
-        .header {
-            text-align: center;
-            margin-bottom: 25px;
-        }
+.header h1 {
+    color: #173b70;
+    font-size: 25px;
+    margin-bottom: 8px;
+}
 
-        .header h1 {
-            color: #173b70;
-            font-size: 25px;
-            margin-bottom: 10px;
-        }
+.header p {
+    color: #64748b;
+    font-size: 14px;
+}
 
-        .header p {
-            color: #64748b;
-            font-size: 14px;
-        }
+h2 {
+    color: #1e293b;
+    font-size: 20px;
+    margin-bottom: 10px;
+}
 
-        .navigation {
-            display: flex;
-            gap: 10px;
-            margin-bottom: 25px;
-        }
+.subtitle {
+    color: #64748b;
+    font-size: 13px;
+    margin-bottom: 20px;
+}
 
-        .navigation button {
-            flex: 1;
-            padding: 12px 6px;
-            border: none;
-            border-radius: 8px;
-            background: #e2e8f0;
-            color: #334155;
-            font-size: 13px;
-            font-weight: bold;
-            cursor: pointer;
-        }
+input, select, textarea {
+    width: 100%;
+    padding: 13px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    margin: 8px 0 18px;
+    font-size: 15px;
+    background: white;
+}
 
-        .navigation button.active {
-            background: #2563eb;
-            color: white;
-        }
+textarea {
+    min-height: 100px;
+    resize: vertical;
+}
 
-        .progress {
-            display: flex;
-            gap: 6px;
-            margin-bottom: 25px;
-        }
+label {
+    display: block;
+    color: #334155;
+    font-weight: bold;
+    font-size: 14px;
+}
 
-        .progress span {
-            height: 6px;
-            flex: 1;
-            background: #e2e8f0;
-            border-radius: 10px;
-        }
+button {
+    padding: 13px;
+    border: none;
+    border-radius: 8px;
+    background: #2563eb;
+    color: white;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+}
 
-        .progress span.active {
-            background: #2563eb;
-        }
+button:disabled {
+    opacity: .6;
+    cursor: not-allowed;
+}
 
-        .step {
-            display: none;
-        }
+.primary {
+    width: 100%;
+}
 
-        .step.active {
-            display: block;
-        }
+.secondary {
+    background: #64748b;
+}
 
-        .step h2, .track-section h2 {
-            color: #1e293b;
-            font-size: 19px;
-            margin-bottom: 8px;
-        }
+.danger {
+    background: #dc2626;
+}
 
-        .step p, .track-section p {
-            color: #64748b;
-            font-size: 13px;
-            margin-bottom: 20px;
-        }
+.link-btn {
+    background: none;
+    color: #2563eb;
+    padding: 5px;
+}
 
-        label {
-            display: block;
-            margin-bottom: 8px;
-            color: #334155;
-            font-weight: bold;
-            font-size: 14px;
-        }
+.page {
+    display: none;
+}
 
-        input, select, textarea {
-            width: 100%;
-            padding: 13px;
-            border: 1px solid #cbd5e1;
-            border-radius: 8px;
-            margin-bottom: 20px;
-            font-size: 15px;
-            background: white;
-        }
+.page.active {
+    display: block;
+}
 
-        textarea {
-            min-height: 110px;
-            resize: vertical;
-        }
+.navigation {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-bottom: 22px;
+}
 
-        input:focus, select:focus, textarea:focus {
-            outline: none;
-            border-color: #2563eb;
-        }
+.navigation button {
+    flex: 1;
+    min-width: 90px;
+    padding: 11px 5px;
+    background: #e2e8f0;
+    color: #334155;
+}
 
-        .buttons {
-            display: flex;
-            gap: 12px;
-            margin-top: 10px;
-        }
+.navigation button.active {
+    background: #2563eb;
+    color: white;
+}
 
-        button {
-            flex: 1;
-            padding: 13px;
-            border: none;
-            border-radius: 8px;
-            background: #2563eb;
-            color: white;
-            font-size: 15px;
-            font-weight: bold;
-            cursor: pointer;
-        }
+.progress {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 22px;
+}
 
-        button:disabled {
-            opacity: 0.6;
-            cursor: not-allowed;
-        }
+.progress span {
+    height: 6px;
+    flex: 1;
+    background: #e2e8f0;
+    border-radius: 10px;
+}
 
-        .back {
-            background: #64748b;
-        }
+.progress span.active {
+    background: #2563eb;
+}
 
-        .message {
-            margin-top: 15px;
-            padding: 12px;
-            border-radius: 8px;
-            display: none;
-            font-size: 14px;
-        }
+.step {
+    display: none;
+}
 
-        .success {
-            display: block;
-            background: #dcfce7;
-            color: #166534;
-        }
+.step.active {
+    display: block;
+}
 
-        .error {
-            display: block;
-            background: #fee2e2;
-            color: #991b1b;
-        }
+.buttons {
+    display: flex;
+    gap: 10px;
+}
 
-        .track-section {
-            display: none;
-        }
+.buttons button {
+    flex: 1;
+}
 
-        .track-result {
-            margin-top: 15px;
-            padding: 15px;
-            border-radius: 8px;
-            background: #eff6ff;
-            color: #1e3a8a;
-            display: none;
-            font-size: 14px;
-            line-height: 1.8;
-        }
+.message {
+    display: none;
+    padding: 12px;
+    border-radius: 8px;
+    margin: 15px 0;
+    font-size: 14px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
 
-        .track-result.success {
-            display: block;
-            background: #dcfce7;
-            color: #166534;
-        }
+.message.success {
+    display: block;
+    background: #dcfce7;
+    color: #166534;
+}
 
-        .track-result.error {
-            display: block;
-            background: #fee2e2;
-            color: #991b1b;
-        }
+.message.error {
+    display: block;
+    background: #fee2e2;
+    color: #991b1b;
+}
 
-        .footer {
-            text-align: center;
-            margin-top: 22px;
-            color: #94a3b8;
-            font-size: 12px;
-        }
-    </style>
+.card {
+    padding: 15px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    margin-bottom: 12px;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+}
+
+.card button {
+    margin-top: 10px;
+}
+
+.footer {
+    text-align: center;
+    color: #94a3b8;
+    font-size: 12px;
+    margin-top: 25px;
+}
+
+.small-text {
+    font-size: 13px;
+    text-align: center;
+    margin-top: 15px;
+    color: #64748b;
+}
+
+#userWelcome {
+    color: #2563eb;
+    font-size: 14px;
+    margin-bottom: 15px;
+}
+
+.track-result {
+    display: none;
+    padding: 15px;
+    border-radius: 8px;
+    margin-top: 15px;
+    white-space: pre-wrap;
+    line-height: 1.8;
+}
+
+.track-result.success {
+    display: block;
+    background: #dcfce7;
+    color: #166534;
+}
+
+.track-result.error {
+    display: block;
+    background: #fee2e2;
+    color: #991b1b;
+}
+</style>
 </head>
 
 <body>
 
 <div class="container">
 
-    <div class="header">
-        <h1>Public Grievance</h1>
-        <p>Report your civic issues easily</p>
-    </div>
+<div class="header">
+    <h1>Public Grievance</h1>
+    <p>Report your civic issues easily</p>
+</div>
 
-    <!-- Navigation -->
+<!-- LOGIN PAGE -->
+<section id="loginPage" class="page active">
+
+    <h2>Citizen Login</h2>
+    <p class="subtitle">Login to access your account.</p>
+
+    <form id="loginForm">
+
+        <label>Email Address</label>
+        <input type="email" id="loginEmail"
+               placeholder="Enter your email" required>
+
+        <label>Password</label>
+        <input type="password" id="loginPassword"
+               placeholder="Enter password" required>
+
+        <button class="primary" id="loginBtn" type="submit">
+            Login
+        </button>
+
+    </form>
+
+    <p class="small-text">
+        New citizen?
+        <button class="link-btn" type="button"
+                onclick="showPage('registerPage')">
+            Create Account
+        </button>
+    </p>
+
+    <div id="loginMessage" class="message"></div>
+</section>
+
+<!-- REGISTER PAGE -->
+<section id="registerPage" class="page">
+
+    <h2>Citizen Registration</h2>
+    <p class="subtitle">Create your account.</p>
+
+    <form id="registerForm">
+
+        <label>Full Name</label>
+        <input type="text" id="regName"
+               placeholder="Enter your name" required>
+
+        <label>Email Address</label>
+        <input type="email" id="regEmail"
+               placeholder="Enter your email" required>
+
+        <label>Phone Number</label>
+        <input type="tel" id="regPhone"
+               placeholder="Enter 10 digit mobile number"
+               pattern="(\+91)?[6-9][0-9]{9}" required>
+
+        <label>Password</label>
+        <input type="password" id="regPassword"
+               placeholder="Minimum 8 characters"
+               minlength="8" required>
+
+        <label>Confirm Password</label>
+        <input type="password" id="confirmPassword"
+               placeholder="Confirm password" required>
+
+        <button class="primary" id="registerBtn" type="submit">
+            Register
+        </button>
+
+    </form>
+
+    <p class="small-text">
+        Already registered?
+        <button class="link-btn" type="button"
+                onclick="showPage('loginPage')">
+            Login
+        </button>
+    </p>
+
+    <div id="registerMessage" class="message"></div>
+</section>
+
+<!-- DASHBOARD -->
+<section id="dashboardPage" class="page">
+
+    <h2>Citizen Dashboard</h2>
+    <p id="userWelcome"></p>
+
     <div class="navigation">
 
-        <button type="button"
-                id="showSubmitBtn"
-                class="active">
-            Submit Complaint
+        <button class="active" id="navSubmit"
+                onclick="showSection('submitSection',this)">
+            Submit
         </button>
 
-        <button type="button"
-                id="showTrackBtn">
-            Track Complaint
+        <button id="navMy"
+                onclick="showSection('mySection',this)">
+            My Complaints
+        </button>
+
+        <button id="navFollowed"
+                onclick="showSection('followedSection',this)">
+            Followed Complaints
+        </button>
+
+        <button id="navTrack"
+                onclick="showSection('trackSection',this)">
+            Track
+        </button>
+
+        <button id="navProfile"
+                onclick="showSection('profileSection',this)">
+            Profile
         </button>
 
     </div>
 
-    <!-- SUBMIT COMPLAINT SECTION -->
-    <div id="complaintSection">
+    <!-- SUBMIT COMPLAINT -->
+    <div id="submitSection">
+
+        <h2>Submit Complaint</h2>
+        <p class="subtitle">Complete all four steps.</p>
 
         <div class="progress">
             <span class="active"></span>
@@ -253,29 +392,18 @@
 
         <form id="complaintForm" novalidate>
 
-            <!-- STEP 1 -->
             <div class="step active">
-
                 <h2>Step 1: Personal Details</h2>
-                <p>Please enter your name.</p>
 
                 <label>Your Name</label>
-
-                <input type="text"
-                       name="name"
-                       placeholder="Enter your name"
-                       required>
-
+                <input type="text" name="name"
+                       id="complaintName" required>
             </div>
 
-            <!-- STEP 2 -->
             <div class="step">
-
                 <h2>Step 2: Issue Category</h2>
-                <p>Select the type of civic issue.</p>
 
                 <label>Complaint Category</label>
-
                 <select name="category" required>
                     <option value="">Select Issue</option>
                     <option value="Road Damage">Road Damage</option>
@@ -284,53 +412,37 @@
                     <option value="Streetlight">Streetlight</option>
                     <option value="Drainage">Drainage</option>
                 </select>
-
             </div>
 
-            <!-- STEP 3 -->
             <div class="step">
-
                 <h2>Step 3: Issue Details</h2>
-                <p>Describe the problem and its location.</p>
 
                 <label>Description</label>
-
                 <textarea name="description"
                           placeholder="Describe your problem"
                           required></textarea>
 
                 <label>Location</label>
-
-                <input type="text"
-                       name="location"
-                       placeholder="Enter location"
-                       required>
-
+                <input type="text" name="location"
+                       placeholder="Enter location" required>
             </div>
 
-            <!-- STEP 4 -->
             <div class="step">
-
                 <h2>Step 4: Upload Photo</h2>
-                <p>Add a photo of the issue (optional).</p>
 
-                <label>Upload Photo</label>
-
-                <input type="file"
-                       name="photo"
+                <label>Upload Photo (Optional)</label>
+                <input type="file" name="photo"
                        accept="image/png,image/jpeg">
 
-                <p>Please review your details before submitting.</p>
-
+                <p class="subtitle">
+                    Review your details before submitting.
+                </p>
             </div>
 
-            <!-- Form Buttons -->
             <div class="buttons">
 
-                <button type="button"
-                        id="backBtn"
-                        class="back"
-                        style="display:none;">
+                <button type="button" id="backBtn"
+                        class="secondary" style="display:none">
                     Back
                 </button>
 
@@ -338,52 +450,114 @@
                     Next
                 </button>
 
-                <button type="submit"
-                        id="submitBtn"
-                        style="display:none;">
+                <button type="submit" id="submitBtn"
+                        style="display:none">
                     Submit Complaint
                 </button>
 
             </div>
 
-            <div id="message" class="message"></div>
-
         </form>
+
+        <div id="complaintMessage" class="message"></div>
+    </div>
+
+    <!-- MY COMPLAINTS -->
+    <div id="mySection" style="display:none">
+
+        <h2>My Complaints</h2>
+        <p class="subtitle">
+            Your submitted complaint history.
+        </p>
+
+        <button type="button" class="primary"
+                id="refreshComplaints">
+            Refresh Complaints
+        </button>
+
+        <div id="myComplaintsList"
+             style="margin-top:18px"></div>
+    </div>
+
+    <!-- FOLLOWED COMPLAINTS -->
+    <div id="followedSection" style="display:none">
+
+        <h2>Followed Complaints</h2>
+
+        <p class="subtitle">
+            Complaints you are following.
+        </p>
+
+        <button type="button" class="primary"
+                onclick="loadFollowedComplaints()">
+            Refresh Followed Complaints
+        </button>
+
+        <div id="followedComplaintsList"
+             style="margin-top:18px"></div>
 
     </div>
 
-    <!-- TRACK COMPLAINT SECTION -->
-    <div id="trackSection" class="track-section">
+    <!-- TRACK -->
+    <div id="trackSection" style="display:none">
 
-        <h2>Track Your Complaint</h2>
-
-        <p>
-            Enter your complaint ID to check the current status.
-        </p>
+        <h2>Track Complaint</h2>
+        <p class="subtitle">Enter your complaint ID.</p>
 
         <form id="trackForm">
 
             <label>Complaint ID</label>
+            <input type="number" id="trackComplaintId"
+                   min="1" required
+                   placeholder="Enter complaint ID">
 
-            <input type="number"
-                   id="trackComplaintId"
-                   placeholder="Enter your complaint ID"
-                   min="1"
-                   required>
-
-            <button type="submit" id="trackBtn">
+            <button type="submit" class="primary"
+                    id="trackBtn">
                 Check Status
             </button>
 
         </form>
 
         <div id="trackResult" class="track-result"></div>
+    </div>
+
+    <!-- PROFILE -->
+    <div id="profileSection" style="display:none">
+
+        <h2>My Profile</h2>
+
+        <form id="profileForm">
+
+            <label>Full Name</label>
+            <input type="text" id="profileName" required>
+
+            <label>Email</label>
+            <input type="email" id="profileEmail" disabled>
+
+            <label>Phone Number</label>
+            <input type="tel" id="profilePhone"
+                   pattern="(\+91)?[6-9][0-9]{9}" required>
+
+            <button type="submit" class="primary">
+                Update Profile
+            </button>
+
+        </form>
+
+        <div id="profileMessage" class="message"></div>
+
+        <button type="button" class="primary danger"
+                id="logoutBtn" style="margin-top:15px">
+            Logout
+        </button>
 
     </div>
 
-    <div class="footer">
-        Public Grievance Reporting System
-    </div>
+</section>
+
+<div class="footer">
+    Public Grievance Reporting System
+</div>
 
 </div>
 
